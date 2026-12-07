@@ -82,10 +82,10 @@ To change how a cat looks or which entities it uses, list it under `cats` with t
 type: custom:litter-robot-card
 entity: vacuum.litter_robot_litter_box
 cats:
-  - name: Kylo
+  - name: Milo
     color: "#ff8a65"
-  - name: Sprite
-    picture: /local/cats/sprite.jpg   # use your own photo instead of Whisker's
+  - name: Luna
+    picture: /local/cats/luna.jpg   # use your own photo instead of Whisker's
 ```
 
 To hide the cats, set `cats: none` or `show_cats: false`.
