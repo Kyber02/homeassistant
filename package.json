@@ -1,0 +1,12 @@
+{
+  "name": "homeassistant-cards",
+  "private": true,
+  "description": "Custom Home Assistant dashboard cards",
+  "scripts": {
+    "icons": "node dev/build-icons.mjs",
+    "preview": "python3 -m http.server 8765"
+  },
+  "devDependencies": {
+    "@mdi/js": "^7.4.47"
+  }
+}
