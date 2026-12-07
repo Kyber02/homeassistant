@@ -6,7 +6,7 @@
  * (waste drawer, litter level, pet weight, status, switches, buttons) automatically.
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.3.0";
 
 // Litter-Robot status codes, as reported by the `status_code` sensor.
 // tone: ok | busy | warn | error | off ; cycling: animate the globe
@@ -197,6 +197,15 @@ class LitterRobotCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._uid = Math.random().toString(36).slice(2, 8);
     this.shadowRoot.addEventListener("click", (e) => this._onClick(e));
+    // If a cat's photo fails to load, show their initial instead.
+    this.shadowRoot.addEventListener(
+      "error",
+      (e) => {
+        const img = e.target;
+        if (img?.tagName === "IMG" && img.dataset.initial != null) img.replaceWith(img.dataset.initial);
+      },
+      true,
+    );
   }
 
   setConfig(config) {
@@ -207,12 +216,13 @@ class LitterRobotCard extends HTMLElement {
       show_illustration: true,
       show_stats: true,
       show_controls: true,
+      show_cats: true,
       drawer_warning: 80,
       litter_warning: 20,
       visits_period: "today",
       ...config,
     };
-    if (config.cats != null) {
+    if (config.cats != null && config.cats !== false && config.cats !== "none") {
       if (!Array.isArray(config.cats)) throw new Error('"cats" must be a list, e.g. cats: [{ name: Milo, weight: 10 }]');
       config.cats.forEach((cat, i) => {
         if (!cat || !cat.name) throw new Error(`Cat #${i + 1} needs a "name"`);
@@ -243,7 +253,7 @@ class LitterRobotCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 5 + (this._config?.cats?.length || 0);
+    return 5 + (this._hass && this._resolved ? this._cats().length : this._config?.cats?.length || 0);
   }
 
   getGridOptions() {
@@ -269,6 +279,7 @@ class LitterRobotCard extends HTMLElement {
             { name: "show_illustration", selector: { boolean: {} } },
             { name: "show_stats", selector: { boolean: {} } },
             { name: "show_controls", selector: { boolean: {} } },
+            { name: "show_cats", selector: { boolean: {} } },
           ],
         },
         {
@@ -303,6 +314,8 @@ class LitterRobotCard extends HTMLElement {
                 name: { label: "Name", required: true, selector: { text: {} } },
                 weight: { label: "Approximate weight", selector: { number: { min: 0, max: 60, step: 0.1, mode: "box" } } },
                 weight_entity: { label: "Weight sensor (optional)", selector: { entity: { domain: "sensor" } } },
+                visits_entity: { label: "Visits sensor (optional)", selector: { entity: { domain: "sensor" } } },
+                image_entity: { label: "Photo entity (optional)", selector: { entity: { domain: "image" } } },
                 min_weight: { label: "Min weight (optional)", selector: { number: { min: 0, max: 60, step: 0.1, mode: "box" } } },
                 max_weight: { label: "Max weight (optional)", selector: { number: { min: 0, max: 60, step: 0.1, mode: "box" } } },
                 picture: { label: "Picture URL (optional)", selector: { text: {} } },
@@ -319,10 +332,11 @@ class LitterRobotCard extends HTMLElement {
           show_illustration: "Show illustration",
           show_stats: "Show stats",
           show_controls: "Show controls",
+          show_cats: "Show cats",
           drawer_warning: "Warn when drawer is above",
           litter_warning: "Warn when litter is below",
           visits_period: "Count visits over",
-          cats: "Cats",
+          cats: "Cats (leave empty to show every cat from Whisker)",
         })[s.name],
     };
   }
@@ -368,12 +382,15 @@ class LitterRobotCard extends HTMLElement {
 
   _update() {
     if (!this._config || !this._hass) return;
-    if (!this._resolved || this._entitiesRef !== this._hass.entities) {
+    if (!this._resolved || this._entitiesRef !== this._hass.entities || this._devicesRef !== this._hass.devices) {
       this._entitiesRef = this._hass.entities;
+      this._devicesRef = this._hass.devices;
       this._resolved = this._resolve();
+      this._pets = this._findPets();
       this._sig = null;
     }
-    const ids = [this._config.entity, ...Object.values(this._resolved)].filter(Boolean);
+    const catIds = this._cats().flatMap((c) => [c.weightEntity, c.visitsEntity, c.imageEntity]);
+    const ids = [this._config.entity, ...Object.values(this._resolved), ...catIds].filter(Boolean);
     const sig = ids.map((id) => {
       const s = this._hass.states[id];
       return s ? `${s.state}|${s.last_updated}` : "-";
@@ -387,16 +404,73 @@ class LitterRobotCard extends HTMLElement {
 
   // ---- Cats ---------------------------------------------------------------
 
+  // The Litter-Robot integration creates a device for each pet on the Whisker account,
+  // with a weight sensor, a visits-today sensor and, if the pet has a photo, an image entity.
+  _findPets() {
+    const hass = this._hass;
+    const byDevice = {};
+    for (const e of Object.values(hass.entities || {})) {
+      if (e.platform !== "litterrobot" || !e.device_id) continue;
+      (byDevice[e.device_id] ||= []).push(e);
+    }
+    const pets = [];
+    for (const [deviceId, ents] of Object.entries(byDevice)) {
+      const visits = ents.find((e) => e.translation_key === "visits_today" || e.entity_id.endsWith("_visits_today"));
+      const image = ents.find((e) => e.entity_id.startsWith("image."));
+      if (!visits && !image) continue;
+      const weight = ents.find(
+        (e) =>
+          e.entity_id.startsWith("sensor.") &&
+          e !== visits &&
+          (hass.states[e.entity_id]?.attributes.device_class === "weight" || e.entity_id.endsWith("_weight")),
+      );
+      const device = hass.devices?.[deviceId];
+      const name =
+        device?.name_by_user ||
+        device?.name ||
+        hass.states[image?.entity_id]?.attributes.friendly_name ||
+        (visits?.entity_id || "").split(".")[1].replace(/_visits_today$/, "").replace(/_/g, " ");
+      pets.push({
+        name: String(name).trim(),
+        weight: weight?.entity_id,
+        visits: visits?.entity_id,
+        image: image?.entity_id,
+      });
+    }
+    return pets.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   _cats() {
-    const cats = this._config.cats || [];
-    return cats.map((cat, idx) => {
-      const ws = cat.weight_entity ? this._hass.states[cat.weight_entity] : undefined;
+    const c = this._config;
+    if (c.cats === false || c.cats === "none" || c.show_cats === false) return [];
+    const pets = this._pets || [];
+    // Cats listed in the config, or else every pet the integration knows about.
+    const list = Array.isArray(c.cats) && c.cats.length ? c.cats : pets.map((p) => ({ name: p.name }));
+    const pick = (value, found) => (value === "none" || value === false ? null : value || found || null);
+    return list.map((cat, idx) => {
+      const pet = pets.find((p) => p.name.toLowerCase() === String(cat.name).trim().toLowerCase());
+      const weightEntity = pick(cat.weight_entity, pet?.weight);
+      const visitsEntity = pick(cat.visits_entity, pet?.visits);
+      const imageEntity = pick(cat.image_entity, pet?.image);
+      const ws = weightEntity ? this._hass.states[weightEntity] : undefined;
       const live = ws ? parseFloat(ws.state) : NaN;
       const min = cat.min_weight != null ? Number(cat.min_weight) : null;
       const max = cat.max_weight != null ? Number(cat.max_weight) : null;
       let ref = Number.isFinite(live) && live > 0 ? live : cat.weight != null ? Number(cat.weight) : null;
       if (ref == null && min != null && max != null) ref = (min + max) / 2;
-      return { ...cat, idx, min, max, ref, weightState: ws };
+      const imagePicture = imageEntity ? this._hass.states[imageEntity]?.attributes.entity_picture : null;
+      return {
+        ...cat,
+        idx,
+        min,
+        max,
+        ref,
+        weightEntity,
+        visitsEntity,
+        imageEntity,
+        weightState: ws,
+        picture: cat.picture || imagePicture || null,
+      };
     });
   }
 
@@ -420,56 +494,96 @@ class LitterRobotCard extends HTMLElement {
     return best;
   }
 
-  _periodStart() {
+  _isToday() {
     const p = this._config.visits_period;
-    if (p === "today" || p == null) {
+    return p === "today" || p == null;
+  }
+
+  _periodStart() {
+    if (this._isToday()) {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
       return d.getTime();
     }
     const tenMin = 600000;
-    return Math.floor((Date.now() - Number(p) * 3600000) / tenMin) * tenMin;
+    return Math.floor((Date.now() - Number(this._config.visits_period) * 3600000) / tenMin) * tenMin;
   }
 
   _periodLabel() {
-    const p = this._config.visits_period;
-    return p === "today" || p == null ? "today" : `last ${p} h`;
+    return this._isToday() ? "today" : `last ${this._config.visits_period} h`;
   }
 
-  // Each change of the robot's pet weight sensor is one visit. Fetch them from history.
+  // Loads the history the cat rows need: each cat's visits sensor (for the last visit time,
+  // and counts over periods other than today), and the robot's pet weight sensor for cats
+  // without a visits sensor, whose visits are matched by weight.
   async _loadVisits() {
-    const id = this._resolved?.weight;
-    if (!this._config?.cats?.length || !id || !this._hass?.callWS) return;
+    if (!this._hass?.callWS || !this._resolved) return;
+    const cats = this._cats();
+    if (!cats.length) return;
+    const ids = cats.map((c) => c.visitsEntity).filter(Boolean);
+    const robotWeight = this._resolved.weight;
+    if (robotWeight && cats.some((c) => !c.visitsEntity)) ids.push(robotWeight);
+    if (!ids.length) return;
     const start = this._periodStart();
-    const key = `${id}|${this._hass.states[id]?.last_updated}|${start}`;
+    const key = [start, ...ids.map((id) => `${id}|${this._hass.states[id]?.last_updated}`)].join(",");
     if (key === this._visitsKey) return;
     this._visitsKey = key;
     try {
       const res = await this._hass.callWS({
         type: "history/history_during_period",
         start_time: new Date(start).toISOString(),
-        entity_ids: [id],
+        entity_ids: ids,
         minimal_response: true,
         no_attributes: true,
         significant_changes_only: false,
       });
       if (key !== this._visitsKey) return; // a newer request superseded this one
-      const readings = [];
-      for (const row of res?.[id] || []) {
-        const state = row.s ?? row.state;
-        const ts = row.lu ?? row.lc;
-        const t = ts != null ? ts * 1000 : Date.parse(row.last_updated || row.last_changed);
-        const w = parseFloat(state);
-        // The first row can be the state carried over from before the period: skip it.
-        if (!Number.isFinite(w) || w <= 0 || Number.isNaN(t) || t <= start + 1000) continue;
-        readings.push({ t, w });
+      const series = {};
+      for (const id of ids) {
+        series[id] = [];
+        for (const row of res?.[id] || []) {
+          const ts = row.lu ?? row.lc;
+          const t = ts != null ? ts * 1000 : Date.parse(row.last_updated || row.last_changed);
+          const v = parseFloat(row.s ?? row.state);
+          if (Number.isNaN(t) || !Number.isFinite(v)) continue;
+          // The first row can be the state carried over from before the period.
+          series[id].push({ t, v, carried: t <= start + 1000 });
+        }
       }
-      this._visits = { readings, error: false };
+      this._visits = { series, robotWeight, error: false };
     } catch (err) {
-      console.warn("litter-robot-card: could not load pet weight history", err);
-      this._visits = { readings: [], error: true };
+      console.warn("litter-robot-card: could not load visit history", err);
+      this._visits = { series: {}, robotWeight, error: true };
     }
     this._render();
+  }
+
+  // Visits and last visit from a cat's visits sensor, which Whisker resets at midnight.
+  _sensorVisits(cat) {
+    const state = this._hass.states[cat.visitsEntity];
+    const rows = this._visits?.series[cat.visitsEntity];
+    let count = null;
+    let last = null;
+    if (rows) {
+      let prev = null;
+      let sum = 0;
+      for (const r of rows) {
+        if (prev != null && r.v > prev) {
+          sum += r.v - prev;
+          last = r.t;
+        } else if (prev == null && !r.carried && r.v > 0) {
+          sum += r.v;
+          last = r.t;
+        }
+        prev = r.v;
+      }
+      count = sum;
+    }
+    if (this._isToday() && state && !UNAVAILABLE.includes(state.state)) {
+      count = parseFloat(state.state) || 0; // Whisker's own count for today
+      if (last == null && count > 0) last = Date.parse(state.last_changed);
+    }
+    return { count, last };
   }
 
   _catsSection() {
@@ -477,56 +591,77 @@ class LitterRobotCard extends HTMLElement {
     if (!cats.length) return "";
     const weightId = this._resolved.weight;
     const weightUnit = (weightId && this._hass.states[weightId]?.attributes.unit_of_measurement) || "";
-    const loaded = this._visits && !this._visits.error;
-    const stats = cats.map(() => ({ visits: 0, last: null, weights: [] }));
+    const needsMatching = cats.some((c) => !c.visitsEntity);
+    const readings = (this._visits?.series[weightId] || []).filter((r) => !r.carried && r.v > 0);
+
+    const matched = cats.map(() => ({ visits: 0, last: null, weights: [] }));
     let unmatched = 0;
-    for (const r of this._visits?.readings || []) {
-      const i = this._matchCat(r.w, cats);
-      if (i < 0) {
-        unmatched += 1;
-        continue;
+    if (needsMatching) {
+      for (const r of readings) {
+        const i = this._matchCat(r.v, cats);
+        if (i < 0) {
+          unmatched += 1;
+          continue;
+        }
+        matched[i].visits += 1;
+        matched[i].weights.push(r.v);
+        if (!matched[i].last || r.t > matched[i].last) matched[i].last = r.t;
       }
-      stats[i].visits += 1;
-      stats[i].weights.push(r.w);
-      if (!stats[i].last || r.t > stats[i].last.t) stats[i].last = r;
     }
 
     const rows = cats
       .map((cat, i) => {
-        const s = stats[i];
         const color = cat.color || CAT_COLORS[i % CAT_COLORS.length];
+        const initial = esc(String(cat.name).trim().charAt(0).toUpperCase());
         const avatar = cat.picture
-          ? `<img src="${esc(cat.picture)}" alt="">`
+          ? `<img src="${esc(cat.picture)}" alt="" data-initial="${initial}">`
           : cat.icon
             ? `<ha-icon icon="${esc(cat.icon)}"></ha-icon>`
-            : esc(String(cat.name).trim().charAt(0).toUpperCase());
+            : initial;
+
+        let visits;
+        let last;
+        if (cat.visitsEntity) {
+          ({ count: visits, last } = this._sensorVisits(cat));
+        } else if (this._visits && !this._visits.error) {
+          visits = matched[i].visits;
+          last = matched[i].last;
+        }
+
         let weight = "—";
         if (cat.weightState && !UNAVAILABLE.includes(cat.weightState.state)) weight = this._fmt(cat.weightState);
         // Median of the period's readings, so one odd reading doesn't skew the weight.
-        else if (s.weights.length) weight = `${Math.round(median(s.weights) * 10) / 10}${weightUnit ? ` ${weightUnit}` : ""}`;
-        const sub = !this._visits
-          ? "Loading…"
-          : s.last
-            ? `Last visit ${timeAgo(new Date(s.last.t).toISOString())}`
-            : `No visits ${this._periodLabel()}`;
-        const entity = cat.weight_entity || weightId || this._config.entity;
+        else if (matched[i].weights.length) {
+          weight = `${Math.round(median(matched[i].weights) * 10) / 10}${weightUnit ? ` ${weightUnit}` : ""}`;
+        }
+
+        const sub = last
+          ? `Last visit ${timeAgo(new Date(last).toISOString())}`
+          : visits === 0
+            ? `No visits ${this._periodLabel()}`
+            : visits == null && !this._visits
+              ? "Loading…"
+              : "";
+        const entity = cat.visitsEntity || cat.weightEntity || weightId || this._config.entity;
         return `
           <div class="cat" data-action="more-info" data-entity="${esc(entity)}">
             <div class="avatar" style="--cat-color:${esc(color)}">${avatar}</div>
-            <div class="info"><div class="cat-name">${esc(cat.name)}</div><div class="sub">${esc(sub)}</div></div>
+            <div class="info"><div class="cat-name">${esc(cat.name)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
             <div class="cat-weight">${esc(weight)}</div>
-            <div class="visits" title="Visits ${esc(this._periodLabel())}">${loaded ? s.visits : "—"}</div>
+            <div class="visits" title="Visits ${esc(this._periodLabel())}">${visits == null ? "—" : Math.round(visits)}</div>
           </div>`;
       })
       .join("");
 
-    const note = !weightId
-      ? "No pet weight sensor found, so visits can't be counted."
-      : this._visits?.error
-        ? "Couldn't load visit history."
-        : unmatched
-          ? `${unmatched} visit${unmatched === 1 ? "" : "s"} ${this._periodLabel()} didn't match a cat.`
-          : "";
+    const note = !needsMatching
+      ? ""
+      : !weightId
+        ? "No pet weight sensor found, so visits can't be counted for every cat."
+        : this._visits?.error
+          ? "Couldn't load visit history."
+          : unmatched
+            ? `${unmatched} visit${unmatched === 1 ? "" : "s"} ${this._periodLabel()} didn't match a cat.`
+            : "";
 
     return `
       <div class="cats">
@@ -648,7 +783,7 @@ class LitterRobotCard extends HTMLElement {
     const stats = c.show_stats
       ? [
           // With cats configured, each cat's weight is shown in the cat list instead.
-          c.cats?.length
+          this._cats().length
             ? ""
             : this._stat("mdi:scale-bathroom", "Pet weight", this._fmt(st(r.weight)), r.weight && st(r.weight) ? r.weight : null),
           this._stat("mdi:clock-outline", "Last seen", lastSeenText, r.lastSeen && lastSeen ? r.lastSeen : null),
