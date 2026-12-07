@@ -30,14 +30,18 @@
     add(`sensor.${base}_litter_level`, v.litter, { unit_of_measurement: "%" }, "litter_level");
     add(`sensor.${base}_pet_weight`, v.weight, { unit_of_measurement: "lb" }, "pet_weight");
     add(`sensor.${base}_last_seen`, ago(v.seen), { device_class: "timestamp" }, "last_seen");
-    add(`sensor.${base}_total_cycles`, v.cycles, {}, "total_cycles");
+    // Total cycles is disabled by default in the integration, so it may be missing.
+    if (v.cycles != null) add(`sensor.${base}_total_cycles`, v.cycles, {}, "total_cycles");
     add(`binary_sensor.${base}_sleeping`, v.sleeping ? "on" : "off", {}, "sleeping");
-    add(`switch.${base}_night_light_mode`, v.night ? "on" : "off", {}, "night_light_mode");
+    // Litter-Robot 4 and 5 have a "Globe light" select; the 3 has a night light switch.
+    if (v.globe) add(`select.${base}_globe_light`, v.globe, { options: ["off", "on", "auto"] }, "globe_light");
+    else add(`switch.${base}_night_light_mode`, v.night ? "on" : "off", {}, "night_light_mode");
     add(`switch.${base}_panel_lockout`, v.lock ? "on" : "off", {}, "panel_lockout");
     add(`button.${base}_reset`, "unknown", {}, "reset");
   }
 
-  addRobot("whiskers", "Whiskers", { vacuum: "docked", code: "rdy", waste: 42, litter: 76, weight: 11.4, seen: 7, cycles: 1284, night: true });
+  // A Litter-Robot 4 with Total cycles left disabled, its cloud "last seen" 10 days old.
+  addRobot("whiskers", "Whiskers", { vacuum: "docked", code: "rdy", waste: 42, litter: 76, weight: 11.4, seen: 14400, globe: "auto" });
   addRobot("upstairs", "Upstairs", { vacuum: "cleaning", code: "ccp", waste: 86, litter: 55, weight: 9.8, seen: 1, cycles: 412 });
   addRobot("basement", "Basement", { vacuum: "docked", code: "dfs", waste: 100, litter: 14, weight: 12.1, seen: 190, cycles: 2950, lock: true });
 
@@ -121,9 +125,12 @@
           setTimeout(() => {
             set(id, "docked"); set(`sensor.${base}_status_code`, "rdy");
             set(`sensor.${base}_waste_drawer`, Math.min(100, Number(states[`sensor.${base}_waste_drawer`].state) + 3));
-            set(`sensor.${base}_total_cycles`, Number(states[`sensor.${base}_total_cycles`].state) + 1);
+            if (states[`sensor.${base}_total_cycles`]) set(`sensor.${base}_total_cycles`, Number(states[`sensor.${base}_total_cycles`].state) + 1);
             push();
           }, 5000);
+        } else if (domain === "select" && service === "select_next") {
+          const opts = states[id].attributes.options;
+          set(id, opts[(opts.indexOf(states[id].state) + 1) % opts.length]);
         } else if (domain === "switch") {
           set(id, states[id].state === "on" ? "off" : "on");
         } else if (domain === "button") {

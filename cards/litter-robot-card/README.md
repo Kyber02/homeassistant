@@ -8,8 +8,8 @@ It shows:
 - the robot's status (ready, cleaning, cat detected, drawer full, faults and so on), with an animated illustration
 - the waste drawer and litter levels, with warnings
 - each of your cats with their Whisker photo, weight, visits today and last visit; found automatically from the Whisker app
-- pet weight, when the robot was last seen, and the total number of cycles
-- buttons to start a clean cycle, reset the drawer, and toggle the night light and panel lock
+- when the box was last used, total visits today, and the total number of cycles
+- buttons to start a clean cycle, reset the drawer, change the night light (Off, On or Auto on the Litter-Robot 4 and 5), and lock the panel
 
 Tapping any value opens that entity's details.
 
@@ -31,7 +31,7 @@ Only `entity`, the robot's vacuum entity, is required. The card finds the robot'
 | `entity` | required | The Litter-Robot vacuum entity |
 | `name` | device name | Card title |
 | `show_illustration` | `true` | Show the robot illustration |
-| `show_stats` | `true` | Show pet weight, last seen and cycles |
+| `show_stats` | `true` | Show last used, visits and cycles |
 | `show_controls` | `true` | Show the action buttons |
 | `show_cats` | `true` | Show the cats |
 | `drawer_warning` | `80` | Waste drawer % at which the card warns |
@@ -50,6 +50,14 @@ entity: vacuum.litter_robot_litter_box
 name: Litter box
 panel_lockout_entity: none
 ```
+
+### Total cycles
+
+The integration creates a **Total cycles** sensor but leaves it disabled. To show it on the card, go to **Settings → Devices & services → Litter-Robot**, open your robot, select the **Total cycles** entity, click the ⚙ (settings) icon and turn on **Enabled**.
+
+### Last used
+
+With cats shown, the card shows when the box was last used, based on the cats' visits. Without cats, it shows the robot's **Last seen** sensor instead. That's when Whisker's cloud last heard from the robot, which can be days old.
 
 ## Cats
 
