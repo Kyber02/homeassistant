@@ -6,10 +6,11 @@ A card for Whisker Litter-Robot units, using the built-in **Litter-Robot** integ
 It shows:
 
 - the robot's status (ready, cleaning, cat detected, drawer full, faults and so on), with an animated illustration
+- when the robot is in its sleep window, a "Sleeping until …" line under its name
 - the waste drawer and litter levels, with warnings
 - each of your cats with their Whisker photo, weight, visits today and last visit; found automatically from the Whisker app
-- pet weight, when the robot was last seen, and the total number of cycles
-- buttons to start a clean cycle, reset the drawer, and toggle the night light and panel lock
+- when the box was last used, total visits today, and the total number of cycles
+- buttons to start a clean cycle, reset the drawer, change the night light (Off, On or Auto on the Litter-Robot 4 and 5), and lock the panel
 
 Tapping any value opens that entity's details.
 
@@ -31,7 +32,7 @@ Only `entity`, the robot's vacuum entity, is required. The card finds the robot'
 | `entity` | required | The Litter-Robot vacuum entity |
 | `name` | device name | Card title |
 | `show_illustration` | `true` | Show the robot illustration |
-| `show_stats` | `true` | Show pet weight, last seen and cycles |
+| `show_stats` | `true` | Show last used, visits and cycles |
 | `show_controls` | `true` | Show the action buttons |
 | `show_cats` | `true` | Show the cats |
 | `drawer_warning` | `80` | Waste drawer % at which the card warns |
@@ -51,6 +52,18 @@ name: Litter box
 panel_lockout_entity: none
 ```
 
+### Total cycles
+
+The integration creates a **Total cycles** sensor but leaves it disabled. To show it on the card, go to **Settings → Devices & services → Litter-Robot**, open your robot, select the **Total cycles** entity, click the ⚙ (settings) icon and turn on **Enabled**.
+
+### Sleeping
+
+If sleep mode is on in the Whisker app, the card shows **Sleeping until …** under the robot's name during the sleep window, when the robot won't clean automatically. It works this out from the robot's **Sleep mode start time** and **Sleep mode end time** sensors. If you've enabled the integration's **Sleeping** sensor, which is disabled by default, the card uses that instead.
+
+### Last used
+
+With cats shown, the card shows when the box was last used, based on the cats' visits. Without cats, it shows the robot's **Last seen** sensor instead. That's when Whisker's cloud last heard from the robot, which can be days old.
+
 ## Cats
 
 The card shows a row for each cat with their photo, name, weight, visits today and last visit.
@@ -69,10 +82,10 @@ To change how a cat looks or which entities it uses, list it under `cats` with t
 type: custom:litter-robot-card
 entity: vacuum.litter_robot_litter_box
 cats:
-  - name: Kylo
+  - name: Milo
     color: "#ff8a65"
-  - name: Sprite
-    picture: /local/cats/sprite.jpg   # use your own photo instead of Whisker's
+  - name: Luna
+    picture: /local/cats/luna.jpg   # use your own photo instead of Whisker's
 ```
 
 To hide the cats, set `cats: none` or `show_cats: false`.
