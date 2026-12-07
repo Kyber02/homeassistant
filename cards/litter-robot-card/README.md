@@ -7,7 +7,7 @@ It shows:
 
 - the robot's status (ready, cleaning, cat detected, drawer full, faults and so on), with an animated illustration
 - the waste drawer and litter levels, with warnings
-- each of your cats: name, weight, visits today and when they last used the box (any number of cats)
+- each of your cats with their Whisker photo, weight, visits today and last visit; found automatically from the Whisker app
 - pet weight, when the robot was last seen, and the total number of cycles
 - buttons to start a clean cycle, reset the drawer, and toggle the night light and panel lock
 
@@ -33,9 +33,10 @@ Only `entity`, the robot's vacuum entity, is required. The card finds the robot'
 | `show_illustration` | `true` | Show the robot illustration |
 | `show_stats` | `true` | Show pet weight, last seen and cycles |
 | `show_controls` | `true` | Show the action buttons |
+| `show_cats` | `true` | Show the cats |
 | `drawer_warning` | `80` | Waste drawer % at which the card warns |
 | `litter_warning` | `20` | Litter level % at or below which the card warns |
-| `cats` | none | Your cats; see below |
+| `cats` | every cat from Whisker | Your cats; see below |
 | `visits_period` | `today` | Count visits since midnight (`today`), or over the last N hours, e.g. `24` |
 | `weight_tolerance` | 20% of each cat's weight | How far a reading can be from a cat's weight and still count as that cat |
 
@@ -52,39 +53,61 @@ panel_lockout_entity: none
 
 ## Cats
 
-List as many cats as you have. The card adds a row for each one with their name, weight, visits and last visit.
+The card shows a row for each cat with their photo, name, weight, visits today and last visit.
+
+### Cats from the Whisker app (automatic)
+
+If your cats have profiles in the Whisker app, the Litter-Robot integration creates a device for each one. The card finds them by itself, so you don't need to list your cats. From each cat's device it uses:
+
+- **Photo:** the cat's picture from the Whisker app
+- **Visits today:** Whisker's own count
+- **Weight:** the cat's weight sensor
+
+To change how a cat looks or which entities it uses, list it under `cats` with the same name it has in Whisker. Once you list cats, the card shows only those.
 
 ```yaml
 type: custom:litter-robot-card
 entity: vacuum.litter_robot_litter_box
 cats:
+  - name: Kylo
+    color: "#ff8a65"
+  - name: Sprite
+    picture: /local/cats/sprite.jpg   # use your own photo instead of Whisker's
+```
+
+To hide the cats, set `cats: none` or `show_cats: false`.
+
+### Cats without Whisker profiles
+
+For a cat without a Whisker profile, give it an approximate weight. The Litter-Robot doesn't know which cat used it, only what the cat weighed, so the card reads the robot's pet weight history and assigns each visit to the cat whose weight is closest. Use the same unit as your pet weight sensor (lb or kg).
+
+```yaml
+cats:
   - name: Milo
     weight: 10.3
   - name: Luna
     weight: 13.4
-  - name: Pepper
-    weight: 7.8
-    picture: /local/cats/pepper.jpg
+    picture: /local/cats/luna.jpg
 ```
 
-The Litter-Robot doesn't know which cat used it, only what the cat weighed. The card reads the robot's pet weight history and assigns each visit to the cat whose weight is closest. Use the same unit as your pet weight sensor (lb or kg).
+For these cats, the weight shown is the median of their readings in the period, so one odd reading doesn't throw it off. Visits whose weight doesn't match any cat are counted in a note under the list. These are usually partial weigh-ins, like a cat with its back paws outside the globe. If the same cat goes twice in a row and weighs exactly the same both times, Home Assistant records no change, so that counts as one visit.
 
-Each cat can have:
+### Cat options
 
 | Option | Description |
 |---|---|
-| `name` | Required. The cat's name |
-| `weight` | The cat's approximate weight, used to tell the cats apart |
-| `weight_entity` | A sensor with this cat's weight, if you have one, used instead of `weight` |
+| `name` | Required. The cat's name. For Whisker cats, it must match the name in the app |
+| `picture` | Image URL for the avatar, used instead of the Whisker photo, e.g. a file in `/config/www/` served as `/local/...` |
+| `icon` | An icon for the avatar when there's no photo, e.g. `mdi:cat` |
+| `color` | Avatar colour when there's no photo, e.g. `"#ff8a65"` |
+| `weight` | Approximate weight, for matching visits by weight |
 | `min_weight` / `max_weight` | A fixed weight range instead of the closest match. Useful when two cats weigh about the same |
 | `tolerance` | Per-cat version of `weight_tolerance` |
-| `picture` | Image URL for the avatar, e.g. a file in `/config/www/` served as `/local/...` |
-| `icon` | An icon for the avatar instead of a picture, e.g. `mdi:cat` |
-| `color` | Avatar colour, e.g. `"#ff8a65"` |
+| `weight_entity` | Weight sensor to use. Found automatically for Whisker cats |
+| `visits_entity` | Visits sensor to use. Found automatically for Whisker cats |
+| `image_entity` | Photo (image) entity to use. Found automatically for Whisker cats |
 
-The weight shown is the median of that cat's readings in the period, so one odd reading doesn't throw it off. Visits whose weight doesn't match any cat are counted in a note under the list. These are usually partial weigh-ins, like a cat with its back paws outside the globe, or a new cat you haven't added yet.
-
-Visits are counted from changes in the pet weight sensor. If the same cat goes twice in a row and weighs exactly the same both times, Home Assistant records no change, so that counts as one visit.
+Set any of the three `_entity` options to `none` to stop the card using it. If a photo fails to load, the card shows the cat's initial instead.
 
 ## Preview without Home Assistant
 

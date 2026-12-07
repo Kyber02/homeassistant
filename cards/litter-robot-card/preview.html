@@ -41,31 +41,55 @@
   addRobot("upstairs", "Upstairs", { vacuum: "cleaning", code: "ccp", waste: 86, litter: 55, weight: 9.8, seen: 1, cycles: 412 });
   addRobot("basement", "Basement", { vacuum: "docked", code: "dfs", waste: 100, litter: 14, weight: 12.1, seen: 190, cycles: 2950, lock: true });
 
-  // A per-cat weight sensor, as some setups have.
-  states["sensor.luna_weight"] = { entity_id: "sensor.luna_weight", state: "13.4", attributes: { unit_of_measurement: "lb", friendly_name: "Luna weight" }, last_updated: new Date().toISOString() };
+  // Pets on the Whisker account: the integration makes a device for each, with weight and
+  // visits-today sensors and, when the pet has a photo in the Whisker app, an image entity.
+  const devices = {};
+  const photo = (bg) =>
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="${bg}"/>` +
+        `<path transform="translate(4 4) scale(.67)" fill="#fff" d="${window.MDI_ICONS["mdi:cat"]}"/></svg>`,
+    );
+  function addPet(id, name, { weight, picture, visitTimes }) {
+    const dev = `dev_pet_${id}`;
+    devices[dev] = { id: dev, name };
+    const add = (eid, state, attributes = {}, tk) => {
+      states[eid] = { entity_id: eid, state: String(state), attributes, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() };
+      entities[eid] = { entity_id: eid, device_id: dev, platform: "litterrobot", translation_key: tk };
+    };
+    add(`sensor.${id}_weight`, weight, { unit_of_measurement: "lb", device_class: "weight" });
+    add(`sensor.${id}_visits_today`, visitTimes.length, { state_class: "total" }, "visits_today");
+    if (picture) add(`image.${id}`, new Date().toISOString(), { friendly_name: name, entity_picture: picture });
+    // Visits-today history: 0 at midnight, then one step up per visit.
+    HISTORY[`sensor.${id}_visits_today`] = visitTimes.map((f, i) => [f, i + 1]);
+    CARRIED[`sensor.${id}_visits_today`] = "0";
+  }
 
-  // Pet weight history: one reading per visit, spread over today so far.
+  // Robot pet weight history: one reading per visit, spread over today so far.
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const span = Date.now() - midnight.getTime();
   const at = (f) => (midnight.getTime() + span * f) / 1000;
   const HISTORY = {
-    "sensor.whiskers_pet_weight": [
-      [0.08, 10.1], [0.15, 13.6], [0.22, 7.7], [0.35, 10.3], [0.48, 13.2], [0.55, 7.9],
-      [0.62, 10.2], [0.7, 4.1], [0.81, 13.5], [0.9, 10.4], [0.97, 11.4],
-    ],
     "sensor.upstairs_pet_weight": [[0.2, 9.6], [0.5, 12.0], [0.75, 9.9], [0.95, 9.8]],
   };
+  const CARRIED = {};
 
-  const CATS = {
-    whiskers: [
-      { name: "Milo", weight: 10.3 },
-      { name: "Luna", weight_entity: "sensor.luna_weight" },
-      { name: "Pepper", weight: 7.8 },
-    ],
-    upstairs: [
-      { name: "Oliver", min_weight: 8, max_weight: 11 },
-      { name: "Cleo", min_weight: 11, max_weight: 14 },
-    ],
+  addPet("kylo", "Kylo", { weight: 13.02, picture: photo("#5d4037"), visitTimes: [0.3, 0.55] });
+  addPet("sprite", "Sprite", { weight: 9.13, picture: photo("#455a64"), visitTimes: [0.4, 0.9] });
+  addPet("pepper", "Pepper", { weight: 7.8, picture: "/missing-photo.jpg", visitTimes: [0.7] });
+
+  const CONFIGS = {
+    // No cats listed: shows every pet from the Whisker account.
+    whiskers: {},
+    // Cats listed by hand with weight ranges, matched from the robot's pet weight history.
+    upstairs: {
+      cats: [
+        { name: "Oliver", min_weight: 8, max_weight: 11 },
+        { name: "Cleo", min_weight: 11, max_weight: 14 },
+      ],
+    },
+    // Cats hidden.
+    basement: { cats: "none" },
   };
 
   const log = (msg) => HAPreview.log(msg);
@@ -75,6 +99,7 @@
     return {
       states: { ...states },
       entities,
+      devices,
       async callWS(msg) {
         if (msg.type !== "history/history_during_period") throw new Error("unsupported");
         const start = Date.parse(msg.start_time) / 1000;
@@ -82,7 +107,7 @@
         for (const id of msg.entity_ids) {
           const rows = (HISTORY[id] || []).map(([f, w]) => ({ s: String(w), lu: at(f) })).filter((r) => r.lu >= start);
           // The state carried over from before the period comes first, stamped with the start time.
-          out[id] = [{ s: "9.5", lu: start }, ...rows];
+          out[id] = [{ s: CARRIED[id] ?? "9.5", lu: start }, ...rows];
         }
         await new Promise((r) => setTimeout(r, 150));
         return out;
@@ -115,7 +140,7 @@
     "litter-robot-card",
     ["whiskers", "upstairs", "basement"].map((base) => ({
       entity: `vacuum.${base}_litter_box`,
-      ...(CATS[base] ? { cats: CATS[base] } : {}),
+      ...CONFIGS[base],
     })),
   );
   function push() { update(makeHass()); }
