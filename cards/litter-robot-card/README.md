@@ -6,6 +6,7 @@ A card for Whisker Litter-Robot units, using the built-in **Litter-Robot** integ
 It shows:
 
 - the robot's status (ready, cleaning, cat detected, drawer full, faults and so on), with an animated illustration
+- when the robot is in its sleep window, a "Sleeping until …" line under its name
 - the waste drawer and litter levels, with warnings
 - each of your cats with their Whisker photo, weight, visits today and last visit; found automatically from the Whisker app
 - when the box was last used, total visits today, and the total number of cycles
@@ -54,6 +55,10 @@ panel_lockout_entity: none
 ### Total cycles
 
 The integration creates a **Total cycles** sensor but leaves it disabled. To show it on the card, go to **Settings → Devices & services → Litter-Robot**, open your robot, select the **Total cycles** entity, click the ⚙ (settings) icon and turn on **Enabled**.
+
+### Sleeping
+
+If sleep mode is on in the Whisker app, the card shows **Sleeping until …** under the robot's name during the sleep window, when the robot won't clean automatically. It works this out from the robot's **Sleep mode start time** and **Sleep mode end time** sensors. If you've enabled the integration's **Sleeping** sensor, which is disabled by default, the card uses that instead.
 
 ### Last used
 

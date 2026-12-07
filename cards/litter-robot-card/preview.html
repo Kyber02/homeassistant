@@ -32,7 +32,13 @@
     add(`sensor.${base}_last_seen`, ago(v.seen), { device_class: "timestamp" }, "last_seen");
     // Total cycles is disabled by default in the integration, so it may be missing.
     if (v.cycles != null) add(`sensor.${base}_total_cycles`, v.cycles, {}, "total_cycles");
-    add(`binary_sensor.${base}_sleeping`, v.sleeping ? "on" : "off", {}, "sleeping");
+    // Sleep schedule: start of the current or next window, end of the current or previous one.
+    // (The "sleeping" binary sensor is disabled by default, so it isn't created here.)
+    if (v.sleep) {
+      const h = 3600000;
+      add(`sensor.${base}_sleep_mode_start_time`, new Date(Date.now() + v.sleep[0] * h).toISOString(), { device_class: "timestamp" }, "sleep_mode_start_time");
+      add(`sensor.${base}_sleep_mode_end_time`, new Date(Date.now() + v.sleep[1] * h).toISOString(), { device_class: "timestamp" }, "sleep_mode_end_time");
+    }
     // Litter-Robot 4 and 5 have a "Globe light" select; the 3 has a night light switch.
     if (v.globe) add(`select.${base}_globe_light`, v.globe, { options: ["off", "on", "auto"] }, "globe_light");
     else add(`switch.${base}_night_light_mode`, v.night ? "on" : "off", {}, "night_light_mode");
@@ -41,8 +47,8 @@
   }
 
   // A Litter-Robot 4 with Total cycles left disabled, its cloud "last seen" 10 days old.
-  addRobot("whiskers", "Whiskers", { vacuum: "docked", code: "rdy", waste: 42, litter: 76, weight: 11.4, seen: 14400, globe: "auto" });
-  addRobot("upstairs", "Upstairs", { vacuum: "cleaning", code: "ccp", waste: 86, litter: 55, weight: 9.8, seen: 1, cycles: 412 });
+  addRobot("whiskers", "Whiskers", { vacuum: "docked", code: "rdy", waste: 42, litter: 76, weight: 11.4, seen: 14400, globe: "auto", sleep: [-2, 5.5] });
+  addRobot("upstairs", "Upstairs", { vacuum: "cleaning", code: "ccp", waste: 86, litter: 55, weight: 9.8, seen: 1, cycles: 412, sleep: [6, -10] });
   addRobot("basement", "Basement", { vacuum: "docked", code: "dfs", waste: 100, litter: 14, weight: 12.1, seen: 190, cycles: 2950, lock: true });
 
   // Pets on the Whisker account: the integration makes a device for each, with weight and

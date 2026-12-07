@@ -6,7 +6,7 @@
  * (waste drawer, litter level, pet weight, status, switches, buttons) automatically.
  */
 
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.5.0";
 
 // Litter-Robot status codes, as reported by the `status_code` sensor.
 // tone: ok | busy | warn | error | off ; cycling: animate the globe
@@ -59,6 +59,8 @@ const ROLES = {
   lastSeen: { domain: "sensor", keys: ["last_seen"], option: "last_seen_entity" },
   cycles: { domain: "sensor", keys: ["total_cycles", "cycle_count"], option: "total_cycles_entity" },
   sleeping: { domain: "binary_sensor", keys: ["sleeping"], option: "sleeping_entity" },
+  sleepStart: { domain: "sensor", keys: ["sleep_mode_start_time"], option: "sleep_start_entity" },
+  sleepEnd: { domain: "sensor", keys: ["sleep_mode_end_time"], option: "sleep_end_entity" },
   // A switch on the Litter-Robot 3; a "Globe light" select (off / on / auto) on the 4 and 5.
   nightLight: { domain: ["switch", "select"], keys: ["night_light_mode", "night_light", "globe_light"], option: "night_light_entity" },
   lockout: { domain: "switch", keys: ["panel_lockout"], option: "panel_lockout_entity" },
@@ -101,6 +103,7 @@ const STYLES = `
     --lr-warn: var(--warning-color, #ffa000);
     --lr-error: var(--error-color, #db4437);
     --lr-off: var(--disabled-text-color, #9e9e9e);
+    --lr-sleep: #9575cd;
     --lr-tile: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
   }
   ha-card { padding: 16px; overflow: hidden; }
@@ -113,7 +116,7 @@ const STYLES = `
   .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .name {
     font-size: 1.15rem; font-weight: 500; color: var(--primary-text-color);
-    cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
   }
   .pill {
     display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
@@ -121,6 +124,12 @@ const STYLES = `
     color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent);
     cursor: pointer; white-space: nowrap;
   }
+  .title { min-width: 0; }
+  .sleep {
+    display: flex; align-items: center; gap: 4px; margin-top: 2px; cursor: pointer;
+    font-size: 0.8rem; font-weight: 500; color: var(--lr-sleep); white-space: nowrap;
+  }
+  .sleep ha-icon { --mdc-icon-size: 16px; }
   .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
   .pill.pulse .dot { animation: pulse 1.4s ease-in-out infinite; }
 
@@ -682,7 +691,38 @@ class LitterRobotCard extends HTMLElement {
       </div>`;
   }
 
-  _status(main, statusEnt, sleepEnt) {
+  // Whether the robot is in its sleep window, when it won't clean automatically.
+  // The "sleeping" binary sensor is disabled by default, so the sleep schedule's start and
+  // end time sensors are used when it's missing: start is the current or next window's start,
+  // end is the current or previous window's end, so start <= now < end means asleep.
+  _sleep() {
+    const r = this._resolved;
+    const st = (id) => (id ? this._hass.states[id] : undefined);
+    const now = Date.now();
+    const start = Date.parse(st(r.sleepStart)?.state);
+    const end = Date.parse(st(r.sleepEnd)?.state);
+    const bin = st(r.sleeping);
+    const sleeping =
+      bin && !UNAVAILABLE.includes(bin.state)
+        ? bin.state === "on"
+        : Number.isFinite(start) && Number.isFinite(end) && start <= now && now < end;
+    if (!sleeping) return null;
+    return { until: Number.isFinite(end) && end > now ? end : null, entity: r.sleepEnd || r.sleeping };
+  }
+
+  _time(ms) {
+    const locale = this._hass.locale || {};
+    const opts = { hour: "numeric", minute: "2-digit" };
+    if (locale.time_format === "12") opts.hour12 = true;
+    if (locale.time_format === "24") opts.hour12 = false;
+    try {
+      return new Date(ms).toLocaleTimeString(locale.language || undefined, opts);
+    } catch (_) {
+      return new Date(ms).toLocaleTimeString(undefined, opts);
+    }
+  }
+
+  _status(main, statusEnt) {
     let s;
     if (main.state === "unavailable") {
       s = { label: "Offline", tone: "off" };
@@ -691,7 +731,6 @@ class LitterRobotCard extends HTMLElement {
     } else {
       s = VACUUM_STATES[main.state] || { label: titleCase(main.state), tone: "ok" };
     }
-    if (sleepEnt?.state === "on" && s.tone === "ok") s = { label: "Sleeping", tone: "off", sleeping: true };
     return s;
   }
 
@@ -772,8 +811,9 @@ class LitterRobotCard extends HTMLElement {
       return Number.isNaN(v) ? null : v;
     };
 
-    const status = this._status(main, st(r.status), st(r.sleeping));
-    const offline = status.tone === "off" && !status.sleeping;
+    const status = this._status(main, st(r.status));
+    const offline = status.tone === "off";
+    const sleep = offline ? null : this._sleep();
     const waste = num(r.waste);
     const litter = num(r.litter);
 
@@ -865,7 +905,17 @@ class LitterRobotCard extends HTMLElement {
       <style>${STYLES}</style>
       <ha-card>
         <div class="header">
-          <div class="name" data-action="more-info" data-entity="${esc(c.entity)}">${esc(name)}</div>
+          <div class="title">
+            <div class="name" data-action="more-info" data-entity="${esc(c.entity)}">${esc(name)}</div>
+            ${
+              sleep
+                ? `<div class="sleep" data-action="more-info" data-entity="${esc(sleep.entity)}"
+                        title="Sleep mode: the robot won't clean automatically">
+                     <ha-icon icon="mdi:sleep"></ha-icon>${sleep.until ? `Sleeping until ${esc(this._time(sleep.until))}` : "Sleeping"}
+                   </div>`
+                : ""
+            }
+          </div>
           <div class="pill tone-${status.tone} ${status.tone === "busy" ? "pulse" : ""}"
                data-action="more-info" data-entity="${esc(r.status || c.entity)}">
             <span class="dot"></span>${esc(status.label)}
