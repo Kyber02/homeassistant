@@ -15,13 +15,7 @@ Tapping any value opens that entity's details.
 
 ## Install
 
-1. Copy `litter-robot-card.js` from this folder to `/config/www/litter-robot-card.js` on your Home Assistant.
-2. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**:
-   - URL: `/local/litter-robot-card.js?v=0.2.0`
-   - Type: **JavaScript module**
-3. Refresh the browser, then add the card to a dashboard. It's listed as **Litter-Robot Card** in the card picker.
-
-When you update the file, bump the `?v=` number in the resource URL so browsers load the new version.
+Install the collection with HACS, or manually; see [Installing](../../README.md#installing). This card comes with it.
 
 ## Configuration
 

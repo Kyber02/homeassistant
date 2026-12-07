@@ -1,0 +1,20 @@
+name: Check bundle
+
+# HACS installs dist/homeassistant-cards.js, so it must match the cards in cards/.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check the cards and the bundle
+        run: for f in cards/*/*.js dist/*.js; do node --check "$f"; done
+      - name: Bundle is up to date
+        run: node dev/build-bundle.mjs --check
