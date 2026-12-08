@@ -35,6 +35,7 @@ entity: sensor.chiefs
 | Option | Default | Description |
 |---|---|---|
 | `entity` | required | A Team Tracker sensor |
+| `layout` | `full` | `full` or `compact`. See [Layouts](#layouts) |
 | `show_logos` | `true` | Show team logos. Turn off to show coloured badges with each team's abbreviation |
 | `show_field` | `true` | Show the field with the line of scrimmage during a live game |
 | `show_last_play` | `true` | Show the last play during a live game |
@@ -43,6 +44,17 @@ entity: sensor.chiefs
 | `celebrate` | `true` | Make the card glow when your team scores |
 
 All of these can be set in the card's visual editor too.
+
+### Layouts
+
+- **`full`** shows everything. When the card is wider than about 560 px, for example full width in a sections dashboard, the details sit beside the score instead of under it, so the card is about half as tall.
+- **`compact`** shows a line for each team with the score, and one line underneath: the countdown, time and stadium before kickoff, the down and distance and win probability during the game, or the date and stadium after it.
+
+```yaml
+type: custom:nfl-game-card
+entity: sensor.chiefs
+layout: compact
+```
 
 ### What the card can't show
 

@@ -42,6 +42,9 @@ team: KC
 | `view` | `division` | What the card shows first: `division`, `conference` or `league` |
 | `division` | `all` | For the division view: one division, e.g. `AFC West`, or `all` |
 | `conference` | `both` | For the conference view: `AFC`, `NFC` or `both` |
+| `layout` | `table` | `table` or `compact`. `compact` shows short rows (rank, team, record, streak), puts the divisions side by side, and splits long lists into columns |
+| `max_rows` | all | Teams to show in each table, e.g. `7` for the playoff spots. Your team is always shown |
+| `max_height` | none | Height in pixels; the tables scroll inside the card past it |
 | `show_controls` | `true` | Show the buttons and dropdown, so you can switch views on the card. Switching on the card doesn't change your saved settings |
 | `show_logos` | `true` | Show team logos. Turn off to show each team's abbreviation |
 | `title` | `NFL standings` | Card title |
@@ -75,6 +78,29 @@ type: custom:nfl-standings-card
 entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
 view: league
 ```
+
+All eight divisions in about a third of the height:
+
+```yaml
+type: custom:nfl-standings-card
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
+team: KC
+layout: compact
+```
+
+Only the teams in playoff position, plus yours:
+
+```yaml
+type: custom:nfl-standings-card
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
+team: KC
+view: conference
+max_rows: 7
+```
+
+### Making the card shorter
+
+In a sections dashboard you can drag the card to any height; the tables then scroll inside it. In other dashboards, `max_height` does the same.
 
 ### Notes
 

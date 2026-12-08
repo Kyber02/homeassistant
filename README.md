@@ -29,7 +29,7 @@ If you installed a card manually before, delete its old resource (Settings → D
 
 1. Download [`dist/homeassistant-cards.js`](https://raw.githubusercontent.com/Kyber02/homeassistant/main/dist/homeassistant-cards.js), which contains every card, and copy it to `/config/www/` on your Home Assistant.
 2. Turn on Advanced mode in your user profile, then go to **Settings → Dashboards → ⋮ → Resources → Add resource**:
-   - URL: `/local/homeassistant-cards.js?v=1.4.0`
+   - URL: `/local/homeassistant-cards.js?v=1.4.1`
    - Type: **JavaScript module**
 3. Refresh the browser and add the cards to a dashboard from the card picker.
 

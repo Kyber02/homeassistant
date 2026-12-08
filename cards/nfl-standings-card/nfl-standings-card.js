@@ -4,7 +4,7 @@
  * of the Sports Live (ESPN) integration (HACS: andrejkurlovic/ha-sports-live).
  */
 
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -39,13 +39,22 @@ function confOf(name, abbrs) {
   return hits >= abbrs.length / 2 ? "AFC" : "NFC";
 }
 
+function maxHeight(v) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? `max-height:${n}px` : "";
+}
+
 const STYLES = `
+  /* Fill the space the dashboard gives the card, e.g. a resized card in a sections view. */
+  :host { display: block; height: 100%; }
   :host {
     --ns-tile: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
     --ns-line: color-mix(in srgb, var(--primary-text-color) 11%, transparent);
     --ns-accent: var(--primary-color, #03a9f4);
   }
-  ha-card { padding: 16px; container-type: inline-size; }
+  ha-card { padding: 16px; container-type: inline-size; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; }
+  /* The tables scroll inside the card when it has a fixed height (a resized card, or max_height). */
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .title { font-size: 1.15rem; font-weight: 700; color: var(--primary-text-color); }
   .title small { font-weight: 500; font-size: 0.85rem; color: var(--secondary-text-color); margin-left: 6px; }
@@ -99,6 +108,24 @@ const STYLES = `
     .tm .nm, .tm .nk { display: none; }
   }
   .tm .nk { overflow: hidden; text-overflow: ellipsis; }
+  tr.gap td { border-top: 0; padding: 0; text-align: center; color: var(--secondary-text-color); line-height: 1; }
+
+  /* layout: compact. Short rows (rank, team, record, streak), several groups side by side. */
+  ha-card.compact .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(170px, 22%)), 1fr)); gap: 12px 18px; }
+  ha-card.compact .grid.one { grid-template-columns: 1fr; }
+  .cl.long { columns: 170px 4; column-gap: 18px; }
+  .cr { display: grid; grid-template-columns: 1.5em auto minmax(0, 1fr) auto 2.4em; align-items: center; gap: 6px;
+    padding: 3px 4px; border-top: 1px solid var(--ns-line); font-size: 0.86rem; font-variant-numeric: tabular-nums;
+    break-inside: avoid; cursor: pointer; color: var(--primary-text-color); }
+  .cr .rk { text-align: center; color: var(--secondary-text-color); font-size: 0.76rem; }
+  .cr .ab { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cr .sk { text-align: right; font-size: 0.76rem; }
+  .cr .cf { font-size: 0.7rem; color: var(--secondary-text-color); }
+  .cr.mine { background: color-mix(in srgb, var(--ns-accent) 14%, transparent); border-radius: 6px; font-weight: 600; }
+  .cr.cut { border-top: 2px dashed color-mix(in srgb, var(--ns-accent) 70%, transparent); }
+  .cr.gap { display: block; border-top: 0; padding: 0 4px; line-height: 1; color: var(--secondary-text-color); cursor: default; }
+  .cr .logo { width: 20px; height: 20px; } .cr .chip { display: none; }
+  @container (max-width: 199px) { .cr { grid-template-columns: 1.5em auto minmax(0, 1fr) auto; } .cr .sk { display: none; } }
   @container (min-width: 300px) { .seg .sh { display: none; } }
 `;
 
@@ -128,6 +155,7 @@ class NflStandingsCard extends HTMLElement {
     const controls = config.show_controls ?? config.show_toggle ?? true;
     this._config = {
       show_logos: true,
+      layout: "table",
       ...config,
       show_controls: controls !== false,
       view,
@@ -153,6 +181,7 @@ class NflStandingsCard extends HTMLElement {
   }
 
   getCardSize() {
+    if (this._config?.layout === "compact") return this._view === "division" && this._division !== "all" ? 3 : 7;
     if (this._view === "division" && this._division !== "all") return 4;
     if (this._view === "conference" && this._conference !== "both") return 9;
     return this._view === "league" ? 17 : 14;
@@ -165,7 +194,7 @@ class NflStandingsCard extends HTMLElement {
   static getStubConfig(hass) {
     const reg = Object.values(hass?.entities || {});
     const s = reg.find((e) => e.platform === "sports_live" && /standings/.test(e.entity_id));
-    return { entity: s?.entity_id || "sensor.sports_live_standings_nfl", team: "KC" };
+    return { entity: s?.entity_id || "sensor.sports_live_standings_nfl", team: "KC", layout: "table" };
   }
 
   static getConfigForm() {
@@ -197,6 +226,27 @@ class NflStandingsCard extends HTMLElement {
           default: "both",
           selector: { select: { mode: "dropdown", options: [{ value: "both", label: "Both" }, { value: "AFC", label: "AFC" }, { value: "NFC", label: "NFC" }] } },
         },
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            {
+              name: "layout",
+              default: "table",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "table", label: "Table: full names and every column" },
+                    { value: "compact", label: "Compact: short rows, groups side by side" },
+                  ],
+                },
+              },
+            },
+            { name: "max_rows", selector: { number: { min: 1, max: 32, step: 1, mode: "box" } } },
+            { name: "max_height", selector: { number: { min: 120, max: 2000, step: 10, mode: "box", unit_of_measurement: "px" } } },
+          ],
+        },
         { type: "grid", name: "", schema: [{ name: "show_logos", default: true, selector: { boolean: {} } }, { name: "show_controls", default: true, selector: { boolean: {} } }] },
       ],
       computeLabel: (s) =>
@@ -206,6 +256,9 @@ class NflStandingsCard extends HTMLElement {
           view: "Show first",
           division: "Division (for the division view)",
           conference: "Conference (for the conference view)",
+          layout: "Layout",
+          max_rows: "Teams per table (your team is always shown)",
+          max_height: "Maximum height (scrolls past it)",
           show_logos: "Team logos",
           show_controls: "Let me switch views on the card",
         })[s.name],
@@ -252,10 +305,42 @@ class NflStandingsCard extends HTMLElement {
     });
   }
 
-  _table(title, list, { seeds = false, conf = false } = {}) {
-    const ties = list.some((t) => t.t > 0);
+  // Which rows to show: the first max_rows, plus your team if it's further down.
+  _limit(list) {
+    const max = parseInt(this._config.max_rows, 10);
+    const keep = list.map((t, i) => !(max > 0) || i < max || (this._config.team && t.abbr === this._config.team));
+    // A "⋯" row before a shown row that follows hidden ones, and at the end if the last rows are hidden.
+    return { keep, gapBefore: (i) => keep[i] && i > 0 && !keep[i - 1], gapAfter: !keep[keep.length - 1] };
+  }
+
+  _compact(title, list, { seeds = false, conf = false } = {}) {
+    const { keep, gapBefore, gapAfter } = this._limit(list);
     const rows = list
       .map((t, i) => {
+        if (!keep[i]) return "";
+        const mine = this._config.team && t.abbr === this._config.team;
+        const cut = seeds && i === PLAYOFF_SPOTS;
+        const logo = this._config.show_logos && t.logo ? `<img class="logo" src="${esc(t.logo)}" alt="" data-abbr="">` : "";
+        const sk = t.streak ? `<span class="sk ${/^W/i.test(t.streak) ? "w" : /^L/i.test(t.streak) ? "l" : "muted"}">${esc(t.streak)}</span>` : `<span class="sk"></span>`;
+        return `${gapBefore(i) ? `<div class="cr gap">⋯</div>` : ""}<div class="cr ${mine ? "mine" : ""} ${cut ? "cut" : ""}" data-more title="${esc(t.name)}">
+          <span class="rk">${seeds ? (t.seed ?? i + 1) : i + 1}</span>${logo || "<span></span>"}
+          <span class="ab">${esc(t.abbr)}${conf ? ` <span class="cf">${esc(t.conf)}</span>` : ""}</span>
+          <span>${t.w}-${t.l}${t.t > 0 ? `-${t.t}` : ""}</span>${sk}
+        </div>`;
+      })
+      .join("") + (gapAfter ? `<div class="cr gap">⋯</div>` : "");
+    return `<section class="group"><h3>${esc(title)}</h3><div class="cl ${keep.filter(Boolean).length > 8 ? "long" : ""}">${rows}</div></section>`;
+  }
+
+  _table(title, list, opts = {}) {
+    if (this._config.layout === "compact") return this._compact(title, list, opts);
+    const { seeds = false, conf = false } = opts;
+    const { keep, gapBefore, gapAfter } = this._limit(list);
+    const ties = list.some((t) => t.t > 0);
+    const cols = 5 + (conf ? 1 : 0) + (ties ? 1 : 0);
+    const rows = list
+      .map((t, i) => {
+        if (!keep[i]) return "";
         const mine = this._config.team && t.abbr === this._config.team;
         const cut = seeds && i === PLAYOFF_SPOTS;
         const logo = this._config.show_logos && t.logo
@@ -265,7 +350,7 @@ class NflStandingsCard extends HTMLElement {
           ? `<span class="${/^W/i.test(t.streak) ? "w" : /^L/i.test(t.streak) ? "l" : "muted"}">${esc(t.streak)}</span>`
           : "";
         const pct = t.pct.toFixed(3).replace(/^0/, "");
-        return `<tr class="${mine ? "mine" : ""} ${cut ? "cut" : ""}" data-more>
+        return `${gapBefore(i) ? `<tr class="gap"><td colspan="${cols}">⋯</td></tr>` : ""}<tr class="${mine ? "mine" : ""} ${cut ? "cut" : ""}" data-more>
           <td class="rk">${seeds ? (t.seed ?? i + 1) : i + 1}</td>
           <td class="team"><div class="tm">${logo}<span class="nm">${esc(t.name)}</span><span class="nk">${esc(String(t.name).split(" ").pop())}</span></div></td>
           ${conf ? `<td class="hide-n muted cf">${esc(t.conf)}</td>` : ""}
@@ -279,7 +364,7 @@ class NflStandingsCard extends HTMLElement {
       <h3>${esc(title)}</h3>
       <table>
         <thead><tr><th></th><th class="team">Team</th>${conf ? '<th class="hide-n">CONF</th>' : ""}<th>W</th><th>L</th>${ties ? "<th>T</th>" : ""}<th class="hide-n">PCT</th><th class="hide-n">STRK</th></tr></thead>
-        <tbody>${rows}</tbody>
+        <tbody>${rows}${gapAfter ? `<tr class="gap"><td colspan="${cols}">⋯</td></tr>` : ""}</tbody>
       </table>
     </section>`;
   }
@@ -305,7 +390,7 @@ class NflStandingsCard extends HTMLElement {
         body = `<div class="grid ${confs.length === 1 ? "one" : ""}">${confs
           .map((c) => this._table(c, this._sort(teams.filter((t) => t.conf === c)), { seeds: true }))
           .join("")}</div>
-          <div class="note">Seeds 1–${PLAYOFF_SPOTS} make the playoffs; the dashed line is the cut-off.</div>`;
+          ${this._config.layout === "compact" ? "" : `<div class="note">Seeds 1–${PLAYOFF_SPOTS} make the playoffs; the dashed line is the cut-off.</div>`}`;
       } else {
         const names = this._division === "all" ? DIVISION_NAMES : [this._division];
         const tables = [];
@@ -324,10 +409,10 @@ class NflStandingsCard extends HTMLElement {
     }
     this.shadowRoot.innerHTML = `
       <style>${STYLES}</style>
-      <ha-card>
+      <ha-card class="${this._config.layout === "compact" ? "compact" : ""}">
         <div class="head"><div class="title">${esc(this._config.title || "NFL standings")}${season ? `<small>${esc(season)}</small>` : ""}</div></div>
         ${this._config.show_controls && s ? this._controls() : ""}
-        ${body}
+        <div class="scroll" style="${maxHeight(this._config.max_height)}">${body}</div>
       </ha-card>`;
   }
 
@@ -383,4 +468,7 @@ if (!customElements.get("nfl-standings-card")) {
     preview: true,
   });
   console.info(`%c NFL-STANDINGS-CARD %c v${CARD_VERSION} `, "color:#fff;background:#013369;font-weight:700", "color:#013369");
+} else {
+  // Another copy (e.g. the bundle and a single-card file both added as resources) got here first.
+  console.warn(`nfl-standings-card v${CARD_VERSION} was not loaded: another copy of nfl-standings-card is already registered. Add the cards as one resource only.`);
 }

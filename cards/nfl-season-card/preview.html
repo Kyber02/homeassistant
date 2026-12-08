@@ -67,6 +67,9 @@
     { entity: "sensor.chiefs_schedule", standings_entity: "sensor.nfl_standings" },
     { entity: "sensor.chiefs_schedule_live", standings_entity: "sensor.nfl_standings", upcoming: 2 },
     { entity: "sensor.chiefs_schedule", standings_entity: "none" },
+    { entity: "sensor.chiefs_schedule", standings_entity: "sensor.nfl_standings", layout: "compact" },
+    { entity: "sensor.chiefs_schedule_live", standings_entity: "sensor.nfl_standings", layout: "compact" },
+    { entity: "sensor.chiefs_schedule", standings_entity: "sensor.nfl_standings", preview_wide: true },
   ]);
   update({ states, entities: {} });
 </script>
