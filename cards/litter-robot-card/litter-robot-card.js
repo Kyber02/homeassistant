@@ -6,7 +6,7 @@
  * (waste drawer, litter level, pet weight, status, switches, buttons) automatically.
  */
 
-const CARD_VERSION = "0.5.0";
+const CARD_VERSION = "0.5.1";
 
 // Litter-Robot status codes, as reported by the `status_code` sensor.
 // tone: ok | busy | warn | error | off ; cycling: animate the globe
@@ -287,10 +287,10 @@ class LitterRobotCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "show_illustration", selector: { boolean: {} } },
-            { name: "show_stats", selector: { boolean: {} } },
-            { name: "show_controls", selector: { boolean: {} } },
-            { name: "show_cats", selector: { boolean: {} } },
+            { name: "show_illustration", default: true, selector: { boolean: {} } },
+            { name: "show_stats", default: true, selector: { boolean: {} } },
+            { name: "show_controls", default: true, selector: { boolean: {} } },
+            { name: "show_cats", default: true, selector: { boolean: {} } },
           ],
         },
         {

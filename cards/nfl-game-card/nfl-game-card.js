@@ -5,7 +5,7 @@
  * during the game, and the result afterwards.
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -284,12 +284,12 @@ class NflGameCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "show_logos", selector: { boolean: {} } },
-            { name: "show_field", selector: { boolean: {} } },
-            { name: "show_last_play", selector: { boolean: {} } },
-            { name: "show_win_probability", selector: { boolean: {} } },
-            { name: "show_odds", selector: { boolean: {} } },
-            { name: "celebrate", selector: { boolean: {} } },
+            { name: "show_logos", default: true, selector: { boolean: {} } },
+            { name: "show_field", default: true, selector: { boolean: {} } },
+            { name: "show_last_play", default: true, selector: { boolean: {} } },
+            { name: "show_win_probability", default: true, selector: { boolean: {} } },
+            { name: "show_odds", default: true, selector: { boolean: {} } },
+            { name: "celebrate", default: true, selector: { boolean: {} } },
           ],
         },
       ],

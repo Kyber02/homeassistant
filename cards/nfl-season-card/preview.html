@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NFL Season Card preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../dev/preview.css">
+<script src="../../dev/mdi-icons.js"></script>
+<script src="../../dev/ha-preview.js"></script>
+<script type="module" src="nfl-season-card.js"></script>
+</head>
+<body>
+<div id="log">Mock Sports Live schedule and standings sensors. All games and records are sample data.</div>
+<script type="module">
+  const D = 86400000;
+  const now = Date.now();
+  const T = {
+    KC: ["Kansas City Chiefs", "e31837"], DEN: ["Denver Broncos", "fb4f14"], LAC: ["Los Angeles Chargers", "0080c6"],
+    LV: ["Las Vegas Raiders", "000000"], BUF: ["Buffalo Bills", "00338d"], BAL: ["Baltimore Ravens", "241773"],
+    CIN: ["Cincinnati Bengals", "fb4f14"], HOU: ["Houston Texans", "03202f"], PIT: ["Pittsburgh Steelers", "ffb612"],
+    NYJ: ["New York Jets", "125740"], MIA: ["Miami Dolphins", "008e97"], TB: ["Tampa Bay Buccaneers", "d50a0a"],
+    NO: ["New Orleans Saints", "d3bc8d"], ATL: ["Atlanta Falcons", "a71930"],
+  };
+  // [opponent, home?, KC score, opponent score] for games already played, oldest first.
+  const played = [
+    ["BAL", true, 27, 20], ["CIN", false, 26, 25], ["ATL", false, 22, 17], ["LAC", false, 17, 10], ["NO", true, 26, 13],
+    ["HOU", false, 24, 31], ["LV", true, 27, 20], ["TB", true, 30, 24], ["DEN", true, 16, 14], ["BUF", false, 21, 30],
+    ["NYJ", true, 31, 17], ["PIT", false, 29, 10], ["MIA", true, 24, 20],
+  ];
+  const game = (opp, home, extra) => {
+    const [h, a] = home ? ["KC", opp] : [opp, "KC"];
+    return {
+      home_team: T[h][0], home_abbrev: h, home_color: T[h][1], away_team: T[a][0], away_abbrev: a, away_color: T[a][1],
+      home_record: h === "KC" ? "10-3" : "", away_record: a === "KC" ? "10-3" : "", ...extra,
+    };
+  };
+  const matches = played.map(([opp, home, us, them], i) => game(opp, home, {
+    state: "post", status: "Final", period: 4, date_iso: new Date(now - (played.length - i) * 7 * D).toISOString(),
+    home_score: String(home ? us : them), away_score: String(home ? them : us),
+  }));
+  // A preseason tie, which the card should leave out of the record and the last 5.
+  matches.unshift(game("DEN", true, { state: "post", status: "Final", period: 4, season_info: "preseason", home_score: "9", away_score: "9", date_iso: new Date(now - 120 * D).toISOString() }));
+  for (const m of matches) m.season_info = m.season_info || "regular-season";
+  const upcoming = [
+    game("LAC", false, { state: "pre", status: "Scheduled", broadcast: "NBC", date_iso: new Date(now + 5 * D).toISOString() }),
+    game("LV", true, { state: "pre", status: "Scheduled", broadcast: "Prime Video", date_iso: new Date(now + 9 * D).toISOString() }),
+    game("DEN", false, { state: "pre", status: "Scheduled", broadcast: "CBS", date_iso: new Date(now + 19 * D).toISOString() }),
+    game("CIN", true, { state: "pre", status: "Scheduled", broadcast: "", date_iso: new Date(now + 26 * D).toISOString() }),
+  ];
+  const liveGame = game("LAC", false, { state: "in", status: "In Progress", period: 3, clock: "8:42", home_score: "17", away_score: "24", date_iso: new Date(now - 0.07 * D).toISOString() });
+
+  const AFC = [["KC", 10, 3, "W4"], ["BUF", 10, 3, "W2"], ["BAL", 9, 4, "W1"], ["HOU", 8, 5, "L1"], ["DEN", 8, 5, "L1"], ["PIT", 8, 5, "W3"],
+    ["LAC", 7, 6, "W1"], ["IND", 7, 6, "L2"], ["MIA", 6, 7, "W1"], ["CIN", 6, 7, "L1"], ["JAX", 5, 8, "W1"], ["NYJ", 5, 8, "L3"],
+    ["CLE", 4, 9, "L2"], ["NE", 4, 9, "W1"], ["TEN", 3, 10, "L5"], ["LV", 3, 10, "L4"]];
+  const stamp = { last_updated: new Date().toISOString() };
+  const states = {
+    "sensor.chiefs_schedule": { entity_id: "sensor.chiefs_schedule", state: "17 matches", ...stamp,
+      attributes: { team_name: "Kansas City Chiefs", sport: "nfl", matches: [...matches, ...upcoming] } },
+    "sensor.chiefs_schedule_live": { entity_id: "sensor.chiefs_schedule_live", state: "Live", ...stamp,
+      attributes: { team_name: "Kansas City Chiefs", sport: "nfl", matches: [...matches, liveGame, ...upcoming.slice(1)] } },
+    "sensor.nfl_standings": { entity_id: "sensor.nfl_standings", state: "Standings", ...stamp,
+      attributes: { sport: "nfl", season: "2026", standings_groups: [{ name: "American Football Conference", standings: AFC.map(([a, w, l, s], i) => ({
+        team_abbrev: a, team_name: a, wins: String(w), losses: String(l), draws: "0", win_pct: (w / (w + l)).toFixed(3), streak: s, playoff_seed: String(i + 1),
+      })) }] } },
+  };
+  const update = HAPreview.mount("nfl-season-card", [
+    { entity: "sensor.chiefs_schedule", standings_entity: "sensor.nfl_standings" },
+    { entity: "sensor.chiefs_schedule_live", standings_entity: "sensor.nfl_standings", upcoming: 2 },
+    { entity: "sensor.chiefs_schedule", standings_entity: "none" },
+  ]);
+  update({ states, entities: {} });
+</script>
+</body>
+</html>

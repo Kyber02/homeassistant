@@ -1,6 +1,6 @@
 {
   "name": "homeassistant-cards",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Custom Home Assistant dashboard cards",
   "scripts": {
