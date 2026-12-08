@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NFL Scoreboard Card preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../dev/preview.css">
+<script src="../../dev/mdi-icons.js"></script>
+<script src="../../dev/ha-preview.js"></script>
+<script type="module" src="nfl-scoreboard-card.js"></script>
+<style>.theme { grid-template-columns: 2fr 1fr; }</style>
+</head>
+<body>
+<div id="log">A mock Sports Live matches sensor. All games and scores are sample data.</div>
+<script type="module">
+  const H = 3600000;
+  const now = Date.now();
+  // Keep every sample game inside this NFL week (Tuesday 6 AM to the next Tuesday).
+  const start = new Date(now); start.setHours(6, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() - 2 + 7) % 7));
+  if (start.getTime() > now) start.setDate(start.getDate() - 7);
+  const end = start.getTime() + 7 * 24 * H;
+  const past = (h) => new Date(Math.max(start.getTime() + H, now - h * H)).toISOString();
+  const soon = (h) => new Date(Math.min(end - H, now + h * H)).toISOString();
+
+  const T = {
+    KC: ["Kansas City Chiefs", "e31837", "10-3"], DEN: ["Denver Broncos", "fb4f14", "8-5"], BUF: ["Buffalo Bills", "00338d", "10-3"],
+    MIA: ["Miami Dolphins", "008e97", "6-7"], PHI: ["Philadelphia Eagles", "004c54", "10-3"], DAL: ["Dallas Cowboys", "003594", "6-7"],
+    SF: ["San Francisco 49ers", "aa0000", "9-4"], SEA: ["Seattle Seahawks", "002244", "7-6"], DET: ["Detroit Lions", "0076b6", "11-2"],
+    CHI: ["Chicago Bears", "0b162a", "4-9"], GB: ["Green Bay Packers", "203731", "9-4"], MIN: ["Minnesota Vikings", "4f2683", "10-3"],
+    LAR: ["Los Angeles Rams", "003594", "8-5"], ARI: ["Arizona Cardinals", "97233f", "6-7"],
+  };
+  const game = (away, home, extra) => ({
+    away_team: T[away][0], away_abbrev: away, away_color: T[away][1], away_record: T[away][2], away_logo: "",
+    home_team: T[home][0], home_abbrev: home, home_color: T[home][1], home_record: T[home][2], home_logo: "",
+    venue: "N/A", ...extra,
+  });
+  const matches = [
+    game("DEN", "KC", { state: "in", status: "In Progress", status_detail: "8:42 - 3rd Quarter", period: 3, clock: "8:42", away_score: "17", home_score: "24", broadcast: "CBS", date_iso: past(1.6) }),
+    game("SEA", "SF", { state: "in", status: "Halftime", status_detail: "Halftime", period: 2, clock: "0:00", away_score: "10", home_score: "13", broadcast: "FOX", date_iso: past(1.5) }),
+    game("MIA", "BUF", { state: "post", status: "Final", status_detail: "Final", period: 4, away_score: "20", home_score: "27", date_iso: past(26) }),
+    game("DAL", "PHI", { state: "post", status: "Final", status_detail: "Final/OT", period: 5, away_score: "23", home_score: "26", date_iso: past(27) }),
+    game("CHI", "DET", { state: "post", status: "Final", status_detail: "Final", period: 4, away_score: "14", home_score: "31", date_iso: past(72) }),
+    game("MIN", "GB", { state: "pre", status: "Scheduled", status_detail: "", period: 0, broadcast: "NBC", date_iso: soon(2) }),
+    game("ARI", "LAR", { state: "pre", status: "Scheduled", status_detail: "", period: 0, broadcast: "ESPN", date_iso: soon(3) }),
+  ];
+  const states = {
+    "sensor.sports_live_matches_nfl": {
+      entity_id: "sensor.sports_live_matches_nfl", state: "2 live", last_updated: new Date().toISOString(),
+      attributes: { matches, total_matches: matches.length },
+    },
+  };
+  const update = HAPreview.mount("nfl-scoreboard-card", [
+    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false },
+    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, show_final: false },
+  ]);
+  update({ states, entities: {} });
+</script>
+</body>
+</html>

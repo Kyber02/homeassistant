@@ -8,6 +8,8 @@ A collection of custom dashboard cards for Home Assistant. Install it once throu
 |---|---|
 | [Litter-Robot Card](cards/litter-robot-card/) | Status, waste drawer and litter levels, each cat's photo, weight and visits, and controls for a Whisker Litter-Robot |
 | [NFL Game Card](cards/nfl-game-card/) | Your NFL team's next game: a countdown before kickoff, the live score, field position and win probability during it, and the result after. Uses Team Tracker |
+| [NFL Standings Card](cards/nfl-standings-card/) | The whole NFL's standings by division or by conference, with playoff seeds and your team highlighted. Uses Sports Live (ESPN) |
+| [NFL Scoreboard Card](cards/nfl-scoreboard-card/) | Every NFL game this week: live scores, upcoming kickoffs and final scores. Uses Sports Live (ESPN) |
 
 ## Installing
 
@@ -26,7 +28,7 @@ If you installed a card manually before, delete its old resource (Settings → D
 
 1. Download [`dist/homeassistant-cards.js`](https://raw.githubusercontent.com/Kyber02/homeassistant/main/dist/homeassistant-cards.js), which contains every card, and copy it to `/config/www/` on your Home Assistant.
 2. Turn on Advanced mode in your user profile, then go to **Settings → Dashboards → ⋮ → Resources → Add resource**:
-   - URL: `/local/homeassistant-cards.js?v=1.3.0`
+   - URL: `/local/homeassistant-cards.js?v=1.4.0`
    - Type: **JavaScript module**
 3. Refresh the browser and add the cards to a dashboard from the card picker.
 

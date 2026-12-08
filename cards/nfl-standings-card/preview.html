@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NFL Standings Card preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../dev/preview.css">
+<script src="../../dev/mdi-icons.js"></script>
+<script src="../../dev/ha-preview.js"></script>
+<script type="module" src="nfl-standings-card.js"></script>
+<style>.theme { grid-template-columns: 2fr 1fr; }</style>
+</head>
+<body>
+<div id="log">A mock Sports Live standings sensor. All records are sample data.</div>
+<script type="module">
+  // [abbr, name, wins, losses, streak] per conference, in sample seed order.
+  const AFC = [
+    ["KC", "Kansas City Chiefs", 10, 3, "W4"], ["BUF", "Buffalo Bills", 10, 3, "W2"], ["BAL", "Baltimore Ravens", 9, 4, "W1"],
+    ["HOU", "Houston Texans", 8, 5, "L1"], ["DEN", "Denver Broncos", 8, 5, "L1"], ["PIT", "Pittsburgh Steelers", 8, 5, "W3"],
+    ["LAC", "Los Angeles Chargers", 7, 6, "W1"], ["IND", "Indianapolis Colts", 7, 6, "L2"], ["MIA", "Miami Dolphins", 6, 7, "W1"],
+    ["CIN", "Cincinnati Bengals", 6, 7, "L1"], ["JAX", "Jacksonville Jaguars", 5, 8, "W1"], ["NYJ", "New York Jets", 5, 8, "L3"],
+    ["CLE", "Cleveland Browns", 4, 9, "L2"], ["NE", "New England Patriots", 4, 9, "W1"], ["TEN", "Tennessee Titans", 3, 10, "L5"],
+    ["LV", "Las Vegas Raiders", 3, 10, "L4"],
+  ];
+  const NFC = [
+    ["DET", "Detroit Lions", 11, 2, "W6"], ["PHI", "Philadelphia Eagles", 10, 3, "W3"], ["SF", "San Francisco 49ers", 9, 4, "W2"],
+    ["ATL", "Atlanta Falcons", 7, 6, "L1"], ["MIN", "Minnesota Vikings", 10, 3, "W1"], ["GB", "Green Bay Packers", 9, 4, "L1"],
+    ["LAR", "Los Angeles Rams", 8, 5, "W2"], ["SEA", "Seattle Seahawks", 7, 6, "L2"], ["TB", "Tampa Bay Buccaneers", 7, 6, "W1"],
+    ["WSH", "Washington Commanders", 7, 6, "L1"], ["DAL", "Dallas Cowboys", 6, 7, "W1"], ["ARI", "Arizona Cardinals", 6, 7, "L3"],
+    ["NO", "New Orleans Saints", 5, 8, "L1"], ["CHI", "Chicago Bears", 4, 9, "L4"], ["CAR", "Carolina Panthers", 3, 10, "W1"],
+    ["NYG", "New York Giants", 2, 11, "L6"],
+  ];
+  const rows = (list) => list.map(([abbr, name, w, l, streak], i) => ({
+    rank: i + 1, team_id: String(i), team_name: name, team_abbrev: abbr, team_logo: "",
+    wins: String(w), losses: String(l), draws: "0", win_pct: (w / (w + l)).toFixed(3).replace(/^0/, ""),
+    streak, playoff_seed: String(i + 1), games_behind: "-", points: "N/A",
+  }));
+  const states = {
+    "sensor.sports_live_standings_nfl": {
+      entity_id: "sensor.sports_live_standings_nfl", state: "Standings", last_updated: new Date().toISOString(),
+      attributes: { season: "2026", competition_code: "nfl", sport: "nfl", standings_groups: [
+        { name: "American Football Conference", standings: rows(AFC) },
+        { name: "National Football Conference", standings: rows(NFC) },
+      ] },
+    },
+  };
+  const update = HAPreview.mount("nfl-standings-card", [
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "conference", conference: "AFC" },
+  ]);
+  update({ states, entities: {} });
+</script>
+</body>
+</html>
