@@ -4,7 +4,7 @@
  * Sports Live (ESPN) integration (HACS: andrejkurlovic/ha-sports-live).
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -61,6 +61,13 @@ function maxHeight(v) {
   return Number.isFinite(n) && n > 0 ? `max-height:${n}px` : "";
 }
 
+// The body only becomes a scroll area when its height is capped: max_height, or a card resized
+// to a fixed number of rows in a sections dashboard. Otherwise it's plain content, so swipes
+// on a phone scroll the page.
+function capped(config) {
+  return !!maxHeight(config.max_height) || Number.isFinite(Number(config.grid_options?.rows));
+}
+
 const STYLES = `
   /* Fill the space the dashboard gives the card, e.g. a resized card in a sections view. */
   :host { display: block; height: 100%; }
@@ -72,7 +79,8 @@ const STYLES = `
   }
   ha-card { padding: 16px; container-type: inline-size; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; }
   /* The games scroll inside the card when it has a fixed height (a resized card, or max_height). */
-  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .scroll { flex: 1 1 auto; min-height: 0; }
+  .scroll.capped { overflow-y: auto; }
   .scroll > h3:first-child { margin-top: 10px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 10px; flex-wrap: wrap; }
   .title { font-size: 1.15rem; font-weight: 700; color: var(--primary-text-color); }
@@ -380,7 +388,7 @@ class NflScoreboardCard extends HTMLElement {
       <style>${STYLES}</style>
       <ha-card>
         <div class="head"><div class="title">${esc(this._config.title || "Around the league")}</div><div class="sum">${summary}</div></div>
-        <div class="scroll" style="${maxHeight(this._config.max_height)}">${body}</div>
+        <div class="scroll ${capped(this._config) ? "capped" : ""}" style="${maxHeight(this._config.max_height)}">${body}</div>
       </ha-card>`;
   }
 
