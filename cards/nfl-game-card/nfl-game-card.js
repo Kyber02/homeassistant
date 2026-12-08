@@ -5,7 +5,7 @@
  * during the game, and the result afterwards.
  */
 
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -81,10 +81,10 @@ const STYLES = `
     --ng-loss: var(--secondary-text-color, #727272);
     --ng-accent: var(--warning-color, #ffa000);
   }
-  ha-card { padding: 18px; overflow: hidden; transition: box-shadow 0.3s; }
-  ha-card.celebrate { animation: celebrate 1s ease-in-out 6; }
+  ha-card { padding: 18px; overflow: hidden; container-type: inline-size; }
+  ha-card.celebrate { animation: celebrate 1s ease-in-out 6; animation-delay: var(--celebrate-delay, 0s); }
   @keyframes celebrate {
-    50% { box-shadow: 0 0 0 3px var(--team-c1), 0 0 24px var(--team-c1); }
+    50% { box-shadow: inset 0 0 0 4px var(--team-c1), 0 0 0 3px var(--team-c2), 0 0 28px 4px var(--team-c1); }
   }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
   .chip {
@@ -110,14 +110,14 @@ const STYLES = `
     background: var(--c1); color: var(--c1-text); border: 3px solid var(--c2);
   }
   .badge.sm { width: 40px; height: 40px; border-radius: 10px; font-size: 0.85rem; border-width: 2px; }
-  .badge.logo { background: var(--ng-tile); border-color: transparent; }
+  .badge.logo { background: #f3f4f6; border: 1px solid var(--ng-line); }
   .badge img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; }
   .badge.logo span { visibility: hidden; }
 
   .countdown { margin-top: 14px; text-align: center; background: var(--ng-tile); border-radius: 14px; padding: 12px; }
   .countdown .big { font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--ng-accent); font-variant-numeric: tabular-nums; }
-  .countdown .when { margin-top: 2px; font-size: 0.85rem; color: var(--secondary-text-color); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 10px; }
+  .countdown .when { margin-top: 2px; font-size: 0.85rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 64px), 1fr)); gap: 8px; margin-top: 10px; }
   .tile { background: var(--ng-tile); border-radius: 10px; padding: 8px 10px; min-width: 0; }
   .tile .l { font-size: 0.75rem; color: var(--secondary-text-color); }
   .tile .v { font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -125,9 +125,10 @@ const STYLES = `
   .rows { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
   .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; cursor: pointer; }
   .row .who { min-width: 0; }
-  .row .name { font-weight: 600; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; }
+  .row .name { font-weight: 600; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .row .name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row.trail .name { font-weight: 500; color: var(--secondary-text-color); }
-  .row .sub { font-size: 0.78rem; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
+  .row .sub { font-size: 0.78rem; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .row .score { font-size: 2.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
   .row.trail .score { color: var(--secondary-text-color); }
   .ball { width: 16px; height: 11px; flex-shrink: 0; }
@@ -149,21 +150,40 @@ const STYLES = `
   .field .fd { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #ffd400; }
   .field .fb { position: absolute; top: 7px; width: 20px; height: 14px; margin-left: -10px; border-radius: 50%;
     background: #8b4513; border: 2px solid #fff; box-sizing: border-box; }
-  .legend { display: flex; gap: 14px; margin-top: 6px; font-size: 0.72rem; color: var(--secondary-text-color); }
-  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 0.72rem; color: var(--secondary-text-color); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .legend i { width: 10px; height: 3px; }
+  .legend b { font-weight: inherit; }
 
   .prob { margin-top: 12px; }
-  .prob .row-l { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--secondary-text-color); margin-bottom: 5px; }
+  .prob .row-l { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; white-space: nowrap; color: var(--secondary-text-color); margin-bottom: 5px; }
   .prob .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--ng-line); }
 
-  .final { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 14px; }
-  .final .num { font-size: 3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
+  .final { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: clamp(6px, 4cqi, 14px); min-width: 0; }
+  .final .num { font-size: clamp(2.2rem, 18cqi, 3rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
   .final .num.lost { color: var(--secondary-text-color); }
   .final .dash { font-size: 1.5rem; color: var(--secondary-text-color); }
   .foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ng-line); font-size: 0.85rem;
     color: var(--secondary-text-color); display: flex; justify-content: space-between; gap: 8px; }
-  .foot span:last-child { text-align: right; }
+  .foot > span:last-child { text-align: right; }
+  .nowrap { white-space: nowrap; }
+
+  /* Narrow cards, e.g. half width on a phone. */
+  @container (max-width: 250px) {
+    .final .badge { display: none; }
+    .prob .wp { display: none; }
+    .legend .long { display: none; }
+    .countdown .big { font-size: 1.7rem; }
+    .foot { flex-direction: column; gap: 2px; }
+    .foot > span:last-child { text-align: left; }
+    .row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; }
+    .row .badge.sm { width: 30px; height: 30px; border-radius: 8px; font-size: 0.68rem; }
+    .row .score { font-size: 2rem; }
+    .row .sub .rec { display: none; }
+    .tile { padding: 6px 8px; }
+    .tile .v { white-space: normal; overflow-wrap: anywhere; }
+  }
+  @container (min-width: 251px) { .legend .short { display: none; } }
 
   .empty { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
   .empty .t { font-weight: 600; color: var(--primary-text-color); }
@@ -225,12 +245,21 @@ class NflGameCard extends HTMLElement {
   }
 
   connectedCallback() {
-    // Keep the kickoff countdown current.
-    this._timer = setInterval(() => this._render(), 30000);
+    // Keep the kickoff countdown current, without redrawing the card.
+    if (!this._timer) this._timer = setInterval(() => this._tick(), 30000);
   }
 
   disconnectedCallback() {
     clearInterval(this._timer);
+    this._timer = null;
+  }
+
+  _tick() {
+    const s = this._hass?.states[this._config?.entity];
+    const el = this.shadowRoot.querySelector("[data-countdown]");
+    if (!s || s.state !== "PRE" || !el) return;
+    const kickoff = Date.parse(s.attributes.date);
+    if (!Number.isNaN(kickoff)) el.textContent = countdown(kickoff - Date.now());
   }
 
   getCardSize() {
@@ -347,11 +376,11 @@ class NflGameCard extends HTMLElement {
   _pre(a, team, opp) {
     const kickoff = Date.parse(a.date);
     const big = Number.isNaN(kickoff) ? a.kickoff_in || "Soon" : countdown(kickoff - Date.now());
-    const where = [this._when(a.date), a.venue].filter(Boolean).join(" · ");
+    const when = this._when(a.date);
+    const place = hasValue(a.venue) ? a.venue : a.location;
     const tiles = [];
     if (this._config.show_odds && hasValue(a.odds)) tiles.push(["Spread", a.odds]);
     if (this._config.show_odds && hasValue(a.overunder)) tiles.push(["Over/under", a.overunder]);
-    if (hasValue(a.location)) tiles.push(["Location", a.location]);
     return `
       <div class="head">
         <span class="chip plain">${team.homeaway === "away" ? "Away" : "Home"}</span>
@@ -363,8 +392,9 @@ class NflGameCard extends HTMLElement {
         <div class="side" data-action="more-info">${this._badge(opp)}<div class="name">${esc(opp.name)}</div>${hasValue(opp.record) ? `<div class="sub">${esc(opp.record)}</div>` : ""}</div>
       </div>
       <div class="countdown">
-        <div class="big">${esc(big)}</div>
-        ${where ? `<div class="when">${esc(where)}</div>` : ""}
+        <div class="big" data-countdown>${esc(big)}</div>
+        ${when ? `<div class="when">${esc(when)}</div>` : ""}
+        ${hasValue(place) ? `<div class="when" title="${esc(place)}">${esc(place)}</div>` : ""}
       </div>
       ${tiles.length ? `<div class="tiles">${tiles.map(([l, v]) => `<div class="tile"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}`;
   }
@@ -375,8 +405,8 @@ class NflGameCard extends HTMLElement {
       <div class="row ${lead ? "" : "trail"}" data-action="more-info">
         ${this._badge(t, true)}
         <div class="who">
-          <div class="name">${esc(t.name)}${hasBall ? BALL : ""}</div>
-          <div class="sub">${hasValue(t.record) ? esc(t.record) : ""}${this._timeouts(t.timeouts)}</div>
+          <div class="name"><span class="nm">${esc(t.name)}</span>${hasBall ? BALL : ""}</div>
+          <div class="sub">${hasValue(t.record) ? `<span class="rec">${esc(t.record)}</span>` : ""}${this._timeouts(t.timeouts)}</div>
         </div>
         <div class="score">${hasValue(t.score) ? esc(t.score) : "0"}</div>
       </div>`;
@@ -409,7 +439,7 @@ class NflGameCard extends HTMLElement {
         <div class="fb" style="left:${pos(fromLeft)}%"></div>
       </div>
       <div class="legend">
-        <span><i style="background:#4ea1ff"></i>Line of scrimmage</span>
+        <span><i style="background:#4ea1ff"></i><b class="long">Line of scrimmage</b><b class="short">Scrimmage</b></span>
         ${fd != null ? `<span><i style="background:#ffd400"></i>First down</span>` : ""}
       </div>`;
   }
@@ -431,7 +461,7 @@ class NflGameCard extends HTMLElement {
     const prob =
       this._config.show_win_probability && team.prob != null
         ? `<div class="prob">
-             <div class="row-l"><span>Win probability</span><span>${esc(team.abbr)} ${Math.round(team.prob)}% · ${esc(opp.abbr)} ${Math.round(100 - team.prob)}%</span></div>
+             <div class="row-l"><span>${esc(team.abbr)} ${Math.round(team.prob)}%</span><span class="wp">Win probability</span><span>${esc(opp.abbr)} ${Math.round(100 - team.prob)}%</span></div>
              <div class="bar"><div style="width:${team.prob}%;background:${team.c1}"></div><div style="width:${100 - team.prob}%;background:${opp.c1}"></div></div>
            </div>`
         : "";
@@ -470,7 +500,7 @@ class NflGameCard extends HTMLElement {
         ${this._badge(opp, true)}
       </div>
       <div class="foot">
-        <span>${team.homeaway === "away" ? "at" : "vs"} ${esc(opp.name)}${hasValue(team.record) ? ` · Record ${esc(team.record)}` : ""}</span>
+        <span>${team.homeaway === "away" ? "at" : "vs"} ${esc(opp.name)}${hasValue(team.record) ? ` · <span class="nowrap">Record ${esc(team.record)}</span>` : ""}</span>
         <span>${esc([this._when(a.date), a.venue].filter(Boolean).join(" · "))}</span>
       </div>`;
   }
@@ -515,16 +545,22 @@ class NflGameCard extends HTMLElement {
           );
       }
     }
-    const celebrating = this._celebrateUntil && Date.now() < this._celebrateUntil;
+    const now = Date.now();
+    const celebrating = this._celebrateUntil && now < this._celebrateUntil;
+    // A redraw in the middle of the flash carries on where it was, rather than starting over.
+    const delay = celebrating ? `--celebrate-delay:${(this._celebrateUntil - 6000 - now) / 1000}s;` : "";
+    const c2 = team && team.c2 !== "transparent" ? team.c2 : team?.c1 || "transparent";
     this.shadowRoot.innerHTML = `
       <style>${STYLES}</style>
       <ha-card class="${celebrating ? "celebrate" : ""}"
-               style="--team-c1:${team?.c1 || "transparent"};--opp-c1:${s ? this._team(s.attributes, "opponent").c1 : "transparent"}">
+               style="${delay}--team-c1:${team?.c1 || "transparent"};--team-c2:${c2};--opp-c1:${s ? this._team(s.attributes, "opponent").c1 : "transparent"}">
         ${body}
       </ha-card>`;
+    clearTimeout(this._celebrateTimer);
     if (celebrating) {
-      clearTimeout(this._celebrateTimer);
-      this._celebrateTimer = setTimeout(() => this._render(), this._celebrateUntil - Date.now() + 50);
+      this._celebrateTimer = setTimeout(() => {
+        this.shadowRoot.querySelector("ha-card")?.classList.remove("celebrate");
+      }, this._celebrateUntil - now + 50);
     }
   }
 

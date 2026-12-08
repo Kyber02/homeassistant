@@ -15,7 +15,7 @@
 
 <script type="module">
   // Team Tracker sensors as the integration reports them. All values are sample data.
-  const KC = { abbr: "KC", id: "12", name: "Chiefs", long: "Kansas City Chiefs", colors: ["#E31837", "#FFB81C"] };
+  const KC = { abbr: "KC", id: "12", name: "Chiefs", long: "Kansas City Chiefs", colors: ["#e31837", "#ffb612"] };
   const DEN = { abbr: "DEN", id: "7", name: "Broncos", long: "Denver Broncos", colors: ["#FB4F14", "#002244"] };
   const LAC = { abbr: "LAC", id: "24", name: "Chargers", long: "Los Angeles Chargers", colors: ["#0080C6", "#FFC20E"] };
   const LV = { abbr: "LV", id: "13", name: "Raiders", long: "Las Vegas Raiders", colors: ["#000000", "#A5ACAF"] };
@@ -35,16 +35,16 @@
       team_record: "9-4", opponent_record: "8-5", team_timeouts: 3, opponent_timeouts: 3 }) },
     "sensor.chiefs_live": { state: "IN", attributes: teams(KC, DEN, {
       date: inHours(-1.6), quarter: 3, clock: "8:42", possession: "12", down_distance_text: "2nd & 6 at DEN 34",
-      last_play: "Pass short right complete for 12 yards to the DEN 34.", team_score: 24, opponent_score: 17,
+      last_play: "Pass short right complete for 12 yards to the DEN 34.", team_score: "24", opponent_score: "17",
       team_win_probability: 0.78, opponent_win_probability: 0.22, team_record: "9-4", opponent_record: "8-5",
       team_timeouts: 2, opponent_timeouts: 3, team_homeaway: "home", opponent_homeaway: "away" }) },
     "sensor.chiefs_defense": { state: "IN", attributes: teams(KC, LAC, {
       date: inHours(-2.8), quarter: 4, clock: "1:52", possession: "24", down_distance_text: "1st & Goal at KC 4",
-      last_play: "Run up the middle for 9 yards to the KC 4.", team_score: 20, opponent_score: 17,
+      last_play: "Run up the middle for 9 yards to the KC 4.", team_score: "20", opponent_score: "17",
       team_win_probability: 0.61, opponent_win_probability: 0.39, team_record: "10-4", opponent_record: "7-7",
       team_timeouts: 1, opponent_timeouts: 2, team_homeaway: "away", opponent_homeaway: "home" }) },
     "sensor.chiefs_post": { state: "POST", attributes: teams(KC, DEN, {
-      date: inHours(-27), quarter: 4, venue: "GEHA Field at Arrowhead Stadium", team_score: 27, opponent_score: 20,
+      date: inHours(-27), quarter: 4, venue: "GEHA Field at Arrowhead Stadium", team_score: "27", opponent_score: "20",
       team_winner: true, opponent_winner: false, team_record: "10-4", opponent_record: "8-6",
       team_homeaway: "home", opponent_homeaway: "away" }) },
     "sensor.chiefs_bye": { state: "BYE", attributes: { team_abbr: KC.abbr, team_name: KC.name, team_colors: KC.colors } },
@@ -66,7 +66,7 @@
     states["sensor.chiefs_live"] = {
       ...s,
       last_updated: new Date().toISOString(),
-      attributes: { ...s.attributes, team_score: s.attributes.team_score + 7, possession: DEN.id,
+      attributes: { ...s.attributes, team_score: String(+s.attributes.team_score + 7), possession: DEN.id,
         down_distance_text: "1st & 10 at DEN 25", last_play: "Touchdown! Pass to the end zone. Extra point is good." },
     };
     push();
