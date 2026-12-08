@@ -22,13 +22,13 @@ The card reads the standings sensor from [Sports Live (ESPN)](https://github.com
 3. Choose **American Football (NFL)**, then **Follow a competition**, then the **NFL** competition.
 4. Under **Sensors to create**, make sure **Matches** and **Standings** are ticked. Leave **Teams to track** empty.
 
-This creates a standings sensor and a matches sensor for the scoreboard card. Their entity IDs depend on the name Sports Live gives them; find them under **Settings → Devices & services → Sports Live (ESPN)**, or pick them in the card's visual editor, which lists only Sports Live sensors. Sports Live checks ESPN every 5 minutes by default; you can change that with **Configure** on the integration.
+This creates a standings sensor and a matches sensor for the scoreboard card. Their entity IDs are long and come from the entry's name, for example `sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings` and `…_matches`. Find them under **Settings → Devices & services → Sports Live (ESPN)**, or pick them in the card's visual editor, which lists only Sports Live sensors. Sports Live checks ESPN every 5 minutes by default; you can change that with **Configure** on the integration.
 
 ## Configuration
 
 ```yaml
 type: custom:nfl-standings-card
-entity: sensor.sports_live_standings_nfl
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
 team: KC
 ```
 
@@ -48,7 +48,7 @@ For example, just your conference's playoff picture:
 
 ```yaml
 type: custom:nfl-standings-card
-entity: sensor.sports_live_standings_nfl
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
 team: KC
 view: conference
 conference: AFC

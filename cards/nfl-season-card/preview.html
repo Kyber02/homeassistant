@@ -38,6 +38,9 @@
     state: "post", status: "Final", period: 4, date_iso: new Date(now - (played.length - i) * 7 * D).toISOString(),
     home_score: String(home ? us : them), away_score: String(home ? them : us),
   }));
+  // A preseason tie, which the card should leave out of the record and the last 5.
+  matches.unshift(game("DEN", true, { state: "post", status: "Final", period: 4, season_info: "preseason", home_score: "9", away_score: "9", date_iso: new Date(now - 120 * D).toISOString() }));
+  for (const m of matches) m.season_info = m.season_info || "regular-season";
   const upcoming = [
     game("LAC", false, { state: "pre", status: "Scheduled", broadcast: "NBC", date_iso: new Date(now + 5 * D).toISOString() }),
     game("LV", true, { state: "pre", status: "Scheduled", broadcast: "Prime Video", date_iso: new Date(now + 9 * D).toISOString() }),

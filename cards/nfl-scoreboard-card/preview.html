@@ -28,7 +28,7 @@
     MIA: ["Miami Dolphins", "008e97", "6-7"], PHI: ["Philadelphia Eagles", "004c54", "10-3"], DAL: ["Dallas Cowboys", "003594", "6-7"],
     SF: ["San Francisco 49ers", "aa0000", "9-4"], SEA: ["Seattle Seahawks", "002244", "7-6"], DET: ["Detroit Lions", "0076b6", "11-2"],
     CHI: ["Chicago Bears", "0b162a", "4-9"], GB: ["Green Bay Packers", "203731", "9-4"], MIN: ["Minnesota Vikings", "4f2683", "10-3"],
-    LAR: ["Los Angeles Rams", "003594", "8-5"], ARI: ["Arizona Cardinals", "97233f", "6-7"],
+    LAR: ["Los Angeles Rams", "003594", "7-6"], ARI: ["Arizona Cardinals", "97233f", "6-7"],
   };
   const game = (away, home, extra) => ({
     away_team: T[away][0], away_abbrev: away, away_color: T[away][1], away_record: T[away][2], away_logo: "",
@@ -40,6 +40,7 @@
     game("SEA", "SF", { state: "in", status: "Halftime", status_detail: "Halftime", period: 2, clock: "0:00", away_score: "10", home_score: "13", broadcast: "FOX", date_iso: past(1.5) }),
     game("MIA", "BUF", { state: "post", status: "Final", status_detail: "Final", period: 4, away_score: "20", home_score: "27", date_iso: past(26) }),
     game("DAL", "PHI", { state: "post", status: "Final", status_detail: "Final/OT", period: 5, away_score: "23", home_score: "26", date_iso: past(27) }),
+    game("KC", "LAR", { state: "post", status: "Final", status_detail: "Final", period: 4, away_score: "17", home_score: "10", date_iso: past(96) }),
     game("CHI", "DET", { state: "post", status: "Final", status_detail: "Final", period: 4, away_score: "14", home_score: "31", date_iso: past(72) }),
     game("MIN", "GB", { state: "pre", status: "Scheduled", status_detail: "", period: 0, broadcast: "NBC", date_iso: soon(2) }),
     game("ARI", "LAR", { state: "pre", status: "Scheduled", status_detail: "", period: 0, broadcast: "ESPN", date_iso: soon(3) }),
@@ -52,7 +53,7 @@
   };
   const update = HAPreview.mount("nfl-scoreboard-card", [
     { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false },
-    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, show_final: false },
+    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, show_upcoming: false },
   ]);
   update({ states, entities: {} });
 </script>

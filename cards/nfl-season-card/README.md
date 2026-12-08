@@ -21,13 +21,13 @@ The card reads a team schedule sensor from [Sports Live (ESPN)](https://github.c
 1. Set up Sports Live for the NFL as described in the [NFL Standings Card's README](../nfl-standings-card/README.md#install).
 2. To add your team, open **Settings → Devices & services → Sports Live (ESPN)**, click **Configure** on the NFL entry, and pick your team under **Teams to track**. You can also do this while you first set it up.
 
-That adds a **schedule** sensor and a **next match** sensor for the team. The card uses the schedule sensor, which has the team's whole season.
+That adds **schedule**, **full schedule** and **next match** sensors for the team. Use the one ending in `_schedule`, not `_full_schedule`: it has the team's season, while the full schedule sensor's list of games is empty for the NFL.
 
 ## Configuration
 
 ```yaml
 type: custom:nfl-season-card
-entity: sensor.sports_live_schedule_nfl_kansas_city_chiefs
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_kansas_city_chiefs_schedule
 ```
 
 Use your schedule sensor's entity ID; the visual editor lists only Sports Live sensors.
@@ -45,6 +45,7 @@ Use your schedule sensor's entity ID; the visual editor lists only Sports Live s
 
 - Without a standings sensor, the card still shows the record (from the latest game) and the division, but not the place, streak or seed.
 - The division place is ordered by playoff seed, which includes the NFL's tiebreakers.
+- Preseason games are left out of the record and the recent results.
 - The card doesn't show a playoff "magic number", because ESPN doesn't provide one and working it out needs every tiebreaker.
 
 ## Preview without Home Assistant

@@ -18,13 +18,13 @@ Tapping a game opens the matches sensor's details.
 
 Install the collection with HACS, or manually; see [Installing](../../README.md#installing). This card comes with it.
 
-The card reads the matches sensor from [Sports Live (ESPN)](https://github.com/andrejkurlovic/ha-sports-live). Set it up as described in the [NFL Standings Card's README](../nfl-standings-card/README.md#install): **Follow a competition**, the NFL, with the **Matches** sensor ticked. Use that matches sensor as the card's `entity`; the examples here call it `sensor.sports_live_matches_nfl`.
+The card reads the matches sensor from [Sports Live (ESPN)](https://github.com/andrejkurlovic/ha-sports-live). Set it up as described in the [NFL Standings Card's README](../nfl-standings-card/README.md#install): **Follow a competition**, the NFL, with the **Matches** sensor ticked. Use that matches sensor as the card's `entity`; the examples here call it `sensor.american_football_nfl_national_football_league_kansas_city_chiefs_matches`.
 
 ## Configuration
 
 ```yaml
 type: custom:nfl-scoreboard-card
-entity: sensor.sports_live_matches_nfl
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_matches
 team: KC
 ```
 

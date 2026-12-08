@@ -1633,7 +1633,7 @@ const STYLES = `
     --sb-accent: var(--primary-color, #03a9f4);
   }
   ha-card { padding: 16px; container-type: inline-size; }
-  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 10px; flex-wrap: wrap; }
   .title { font-size: 1.15rem; font-weight: 700; color: var(--primary-text-color); }
   .sum { font-size: 0.82rem; color: var(--secondary-text-color); white-space: nowrap; }
   .sum b { color: var(--sb-live); }
@@ -1651,7 +1651,7 @@ const STYLES = `
   .t .rec { font-size: 0.72rem; color: var(--secondary-text-color); margin-left: 4px; font-weight: 400; }
   .t .sc { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--primary-text-color); min-width: 1.6em; text-align: right; }
   .t.lost .nm, .t.lost .sc { color: var(--secondary-text-color); font-weight: 500; }
-  .logo { width: 24px; height: 24px; object-fit: contain; }
+  .logo { width: 24px; height: 24px; object-fit: contain; box-sizing: border-box; padding: 2px; border-radius: 5px; background: #f3f4f6; }
   .chip { width: 24px; height: 18px; border-radius: 4px; font-size: 0.58rem; font-weight: 800; display: flex; align-items: center; justify-content: center; background: var(--c, var(--sb-tile)); color: var(--ct, var(--primary-text-color)); box-shadow: inset 0 0 0 1px var(--sb-line); }
   .st { text-align: right; font-size: 0.78rem; color: var(--secondary-text-color); white-space: nowrap; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
   .st .now { font-weight: 700; color: var(--sb-live); font-variant-numeric: tabular-nums; }
@@ -1659,6 +1659,12 @@ const STYLES = `
   .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--sb-live); margin-right: 4px; vertical-align: middle; animation: pulse 1.4s ease-in-out infinite; }
   .empty { margin-top: 12px; color: var(--secondary-text-color); font-size: 0.9rem; }
   .warning { color: var(--error-color, #db4437); }
+  /* Narrow cards: the status goes under the teams so the names keep their room. */
+  @container (max-width: 279px) {
+    .game { grid-template-columns: minmax(0, 1fr); }
+    .st { flex-direction: row; justify-content: space-between; align-items: baseline; text-align: left; border-top: 1px solid var(--sb-line); padding-top: 4px; }
+    .t .rec { display: none; }
+  }
   @keyframes pulse { 50% { opacity: 0.3; } }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 `;
@@ -1817,14 +1823,13 @@ class NflScoreboardCard extends HTMLElement {
         return Number.isFinite(t) ? t >= from && t < to : m.state === "in";
       });
       const team = this._config.team;
-      const mineFirst = (a, b) => {
-        const am = team && (a.home_abbrev === team || a.away_abbrev === team) ? 0 : 1;
-        const bm = team && (b.home_abbrev === team || b.away_abbrev === team) ? 0 : 1;
-        return am - bm || gameTime(a) - gameTime(b);
-      };
+      const isMine = (m) => (team && (m.home_abbrev === team || m.away_abbrev === team) ? 1 : 0);
+      const mineFirst = (a, b) => isMine(b) - isMine(a) || gameTime(a) - gameTime(b);
       const live = week.filter((m) => m.state === "in").sort(mineFirst);
       const pre = week.filter((m) => m.state === "pre").sort((a, b) => gameTime(a) - gameTime(b));
-      const post = week.filter((m) => m.state === "post").sort((a, b) => gameTime(b) - gameTime(a));
+      const post = week
+        .filter((m) => m.state === "post")
+        .sort((a, b) => isMine(b) - isMine(a) || gameTime(b) - gameTime(a));
       const parts = [];
       if (live.length) parts.push(`<b>${live.length} live</b>`);
       if (post.length) parts.push(`${post.length} final`);
@@ -2017,7 +2022,7 @@ class NflSeasonCard extends HTMLElement {
 
   static getStubConfig(hass) {
     const reg = Object.values(hass?.entities || {});
-    const s = reg.find((e) => e.platform === "sports_live" && /schedule/.test(e.entity_id) && !/schedule_all/.test(e.entity_id));
+    const s = reg.find((e) => e.platform === "sports_live" && /_schedule$/.test(e.entity_id) && !/(full|all)_schedule$/.test(e.entity_id));
     return { entity: s?.entity_id || "sensor.sports_live_schedule_nfl_kansas_city_chiefs" };
   }
 
@@ -2123,7 +2128,10 @@ class NflSeasonCard extends HTMLElement {
       this._paint(`<div class="warning">Entity not found: ${esc(this._config.entity)}</div>`);
       return;
     }
-    const matches = (Array.isArray(s.attributes.matches) ? s.attributes.matches : []).filter((m) => m && m.home_abbrev);
+    // Preseason games don't count towards the record or recent form.
+    const matches = (Array.isArray(s.attributes.matches) ? s.attributes.matches : []).filter(
+      (m) => m && m.home_abbrev && !/pre-?season/i.test(String(m.season_info || "")),
+    );
     const abbr = this._findTeam(matches);
     const side = (m) => (norm(m.home_abbrev) === abbr ? "home" : "away");
     const other = (m) => (side(m) === "home" ? "away" : "home");
@@ -2291,7 +2299,7 @@ const STYLES = `
   .seg button[aria-pressed="true"] { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
   .grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
   @container (min-width: 620px) { .grid { grid-template-columns: 1fr 1fr; } }
-  @container (min-width: 1100px) { .grid.div { grid-template-columns: repeat(4, 1fr); } }
+  @container (min-width: 1000px) { .grid.div { grid-template-columns: repeat(4, 1fr); } .grid.div .tm .nm { display: none; } .grid.div .tm .nk { display: inline; } }
   .group h3 { margin: 0 0 4px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary-text-color); }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
   th { font-size: 0.72rem; font-weight: 600; color: var(--secondary-text-color); text-align: right; padding: 4px 4px; }
@@ -2301,7 +2309,7 @@ const STYLES = `
   td.team { text-align: left; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .tm { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .tm .nm { overflow: hidden; text-overflow: ellipsis; }
-  .logo { width: 22px; height: 22px; flex-shrink: 0; object-fit: contain; }
+  .logo { width: 22px; height: 22px; flex-shrink: 0; object-fit: contain; box-sizing: border-box; padding: 2px; border-radius: 5px; background: #f3f4f6; }
   .chip {
     flex-shrink: 0; min-width: 30px; height: 20px; border-radius: 5px; padding: 0 4px; box-sizing: border-box;
     display: inline-flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800;
@@ -2319,7 +2327,11 @@ const STYLES = `
   @container (max-width: 469px) { .grid:not(.div) .tm .nm, .grid.div .tm .nm { display: none; } }
   @container (min-width: 470px) { .tm .nk { display: none; } }
   @container (min-width: 620px) and (max-width: 819px) { .grid .tm .nm { display: none; } .grid .tm .nk { display: inline; } }
-  @container (max-width: 299px) { th.hide-n, td.hide-n { display: none; } }
+  @container (max-width: 299px) {
+    th.hide-n, td.hide-n { display: none; }
+    .seg { width: 100%; }
+    .seg button { flex: 1; padding: 4px 6px; }
+  }
   .tm .nk { overflow: hidden; text-overflow: ellipsis; }
 `;
 

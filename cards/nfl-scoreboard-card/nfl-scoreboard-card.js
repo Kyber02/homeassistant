@@ -64,7 +64,7 @@ const STYLES = `
     --sb-accent: var(--primary-color, #03a9f4);
   }
   ha-card { padding: 16px; container-type: inline-size; }
-  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 10px; flex-wrap: wrap; }
   .title { font-size: 1.15rem; font-weight: 700; color: var(--primary-text-color); }
   .sum { font-size: 0.82rem; color: var(--secondary-text-color); white-space: nowrap; }
   .sum b { color: var(--sb-live); }
@@ -82,7 +82,7 @@ const STYLES = `
   .t .rec { font-size: 0.72rem; color: var(--secondary-text-color); margin-left: 4px; font-weight: 400; }
   .t .sc { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--primary-text-color); min-width: 1.6em; text-align: right; }
   .t.lost .nm, .t.lost .sc { color: var(--secondary-text-color); font-weight: 500; }
-  .logo { width: 24px; height: 24px; object-fit: contain; }
+  .logo { width: 24px; height: 24px; object-fit: contain; box-sizing: border-box; padding: 2px; border-radius: 5px; background: #f3f4f6; }
   .chip { width: 24px; height: 18px; border-radius: 4px; font-size: 0.58rem; font-weight: 800; display: flex; align-items: center; justify-content: center; background: var(--c, var(--sb-tile)); color: var(--ct, var(--primary-text-color)); box-shadow: inset 0 0 0 1px var(--sb-line); }
   .st { text-align: right; font-size: 0.78rem; color: var(--secondary-text-color); white-space: nowrap; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
   .st .now { font-weight: 700; color: var(--sb-live); font-variant-numeric: tabular-nums; }
@@ -90,6 +90,12 @@ const STYLES = `
   .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--sb-live); margin-right: 4px; vertical-align: middle; animation: pulse 1.4s ease-in-out infinite; }
   .empty { margin-top: 12px; color: var(--secondary-text-color); font-size: 0.9rem; }
   .warning { color: var(--error-color, #db4437); }
+  /* Narrow cards: the status goes under the teams so the names keep their room. */
+  @container (max-width: 279px) {
+    .game { grid-template-columns: minmax(0, 1fr); }
+    .st { flex-direction: row; justify-content: space-between; align-items: baseline; text-align: left; border-top: 1px solid var(--sb-line); padding-top: 4px; }
+    .t .rec { display: none; }
+  }
   @keyframes pulse { 50% { opacity: 0.3; } }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 `;
@@ -248,14 +254,13 @@ class NflScoreboardCard extends HTMLElement {
         return Number.isFinite(t) ? t >= from && t < to : m.state === "in";
       });
       const team = this._config.team;
-      const mineFirst = (a, b) => {
-        const am = team && (a.home_abbrev === team || a.away_abbrev === team) ? 0 : 1;
-        const bm = team && (b.home_abbrev === team || b.away_abbrev === team) ? 0 : 1;
-        return am - bm || gameTime(a) - gameTime(b);
-      };
+      const isMine = (m) => (team && (m.home_abbrev === team || m.away_abbrev === team) ? 1 : 0);
+      const mineFirst = (a, b) => isMine(b) - isMine(a) || gameTime(a) - gameTime(b);
       const live = week.filter((m) => m.state === "in").sort(mineFirst);
       const pre = week.filter((m) => m.state === "pre").sort((a, b) => gameTime(a) - gameTime(b));
-      const post = week.filter((m) => m.state === "post").sort((a, b) => gameTime(b) - gameTime(a));
+      const post = week
+        .filter((m) => m.state === "post")
+        .sort((a, b) => isMine(b) - isMine(a) || gameTime(b) - gameTime(a));
       const parts = [];
       if (live.length) parts.push(`<b>${live.length} live</b>`);
       if (post.length) parts.push(`${post.length} final`);

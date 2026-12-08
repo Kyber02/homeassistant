@@ -52,7 +52,7 @@ const STYLES = `
   .seg button[aria-pressed="true"] { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
   .grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
   @container (min-width: 620px) { .grid { grid-template-columns: 1fr 1fr; } }
-  @container (min-width: 1100px) { .grid.div { grid-template-columns: repeat(4, 1fr); } }
+  @container (min-width: 1000px) { .grid.div { grid-template-columns: repeat(4, 1fr); } .grid.div .tm .nm { display: none; } .grid.div .tm .nk { display: inline; } }
   .group h3 { margin: 0 0 4px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary-text-color); }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
   th { font-size: 0.72rem; font-weight: 600; color: var(--secondary-text-color); text-align: right; padding: 4px 4px; }
@@ -62,7 +62,7 @@ const STYLES = `
   td.team { text-align: left; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .tm { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .tm .nm { overflow: hidden; text-overflow: ellipsis; }
-  .logo { width: 22px; height: 22px; flex-shrink: 0; object-fit: contain; }
+  .logo { width: 22px; height: 22px; flex-shrink: 0; object-fit: contain; box-sizing: border-box; padding: 2px; border-radius: 5px; background: #f3f4f6; }
   .chip {
     flex-shrink: 0; min-width: 30px; height: 20px; border-radius: 5px; padding: 0 4px; box-sizing: border-box;
     display: inline-flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800;
@@ -80,7 +80,11 @@ const STYLES = `
   @container (max-width: 469px) { .grid:not(.div) .tm .nm, .grid.div .tm .nm { display: none; } }
   @container (min-width: 470px) { .tm .nk { display: none; } }
   @container (min-width: 620px) and (max-width: 819px) { .grid .tm .nm { display: none; } .grid .tm .nk { display: inline; } }
-  @container (max-width: 299px) { th.hide-n, td.hide-n { display: none; } }
+  @container (max-width: 299px) {
+    th.hide-n, td.hide-n { display: none; }
+    .seg { width: 100%; }
+    .seg button { flex: 1; padding: 4px 6px; }
+  }
   .tm .nk { overflow: hidden; text-overflow: ellipsis; }
 `;
 

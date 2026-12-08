@@ -137,7 +137,7 @@ class NflSeasonCard extends HTMLElement {
 
   static getStubConfig(hass) {
     const reg = Object.values(hass?.entities || {});
-    const s = reg.find((e) => e.platform === "sports_live" && /schedule/.test(e.entity_id) && !/schedule_all/.test(e.entity_id));
+    const s = reg.find((e) => e.platform === "sports_live" && /_schedule$/.test(e.entity_id) && !/(full|all)_schedule$/.test(e.entity_id));
     return { entity: s?.entity_id || "sensor.sports_live_schedule_nfl_kansas_city_chiefs" };
   }
 
@@ -243,7 +243,10 @@ class NflSeasonCard extends HTMLElement {
       this._paint(`<div class="warning">Entity not found: ${esc(this._config.entity)}</div>`);
       return;
     }
-    const matches = (Array.isArray(s.attributes.matches) ? s.attributes.matches : []).filter((m) => m && m.home_abbrev);
+    // Preseason games don't count towards the record or recent form.
+    const matches = (Array.isArray(s.attributes.matches) ? s.attributes.matches : []).filter(
+      (m) => m && m.home_abbrev && !/pre-?season/i.test(String(m.season_info || "")),
+    );
     const abbr = this._findTeam(matches);
     const side = (m) => (norm(m.home_abbrev) === abbr ? "home" : "away");
     const other = (m) => (side(m) === "home" ? "away" : "home");
