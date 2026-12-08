@@ -37,9 +37,21 @@ Use your schedule sensor's entity ID; the visual editor lists only Sports Live s
 | `entity` | required | The Sports Live **schedule** sensor for your team |
 | `standings_entity` | found automatically | The Sports Live NFL standings sensor. Set it if you have more than one, or to `none` to leave out the division place, seed and streak |
 | `team` | found automatically | Your team's abbreviation, e.g. `KC`. Only needed if the card picks the wrong team |
+| `layout` | `full` | `full` or `compact`. See [Layouts](#layouts) |
 | `recent` | `5` | How many recent results to show. `0` hides them |
 | `upcoming` | `3` | How many upcoming games to show. `0` hides them |
 | `title` | team name | Card title |
+
+### Layouts
+
+- **`full`** shows the record, recent results and the next games. When the card is wider than about 600 px, the three sit side by side.
+- **`compact`** shows the record, the recent results without labels, and only the next game, on one line.
+
+```yaml
+type: custom:nfl-season-card
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_schedule
+layout: compact
+```
 
 ### Notes
 

@@ -4,8 +4,9 @@
 
 customElements.define("ha-card", class extends HTMLElement {
   connectedCallback() {
+    // Like Home Assistant's ha-card, block by default; a card's own styles can still change it.
+    if (getComputedStyle(this).display === "inline") this.style.display = "block";
     Object.assign(this.style, {
-      display: "block",
       background: "var(--card-background-color)",
       borderRadius: "12px",
       boxShadow: "0 1px 3px rgba(0,0,0,.12)",
@@ -40,6 +41,7 @@ window.HAPreview = {
 
   /**
    * Render one card per config in a light and a dark theme section.
+   * A config with `preview_wide: true` spans the whole row.
    * Returns a function that pushes a new hass object to every card.
    */
   mount(type, configs, { root = document.body } = {}) {
@@ -49,8 +51,11 @@ window.HAPreview = {
       section.className = `theme ${theme}`;
       section.innerHTML = `<h2>${theme === "light" ? "Light" : "Dark"} theme</h2>`;
       root.appendChild(section);
-      for (const config of configs) {
+      for (const entry of configs) {
+        // `preview_wide: true` stretches a card across the whole row, to show its wide layout.
+        const { preview_wide, ...config } = entry;
         const card = document.createElement(type);
+        if (preview_wide) card.style.gridColumn = "1 / -1";
         card.setConfig(config);
         section.appendChild(card);
         cards.push(card);

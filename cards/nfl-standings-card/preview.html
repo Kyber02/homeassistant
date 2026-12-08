@@ -49,6 +49,10 @@
     { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, division: "AFC West" },
     { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "conference", conference: "AFC" },
     { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "league", show_controls: false },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, layout: "compact", title: "Compact" },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "conference", max_rows: 7, title: "Playoff picture (max_rows: 7)" },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "league", layout: "compact", title: "Compact league" },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "league", max_height: 320, title: "League, max height 320" },
   ]);
   update({ states, entities: {} });
 </script>

@@ -32,6 +32,8 @@ team: KC
 |---|---|---|
 | `entity` | required | The Sports Live NFL matches sensor |
 | `team` | none | Your team's abbreviation, e.g. `KC`, to show its game first |
+| `layout` | `grid` | `grid`, `list` or `ticker`. See [Layouts](#layouts) |
+| `max_height` | none | Height in pixels; the games scroll inside the card past it |
 | `show_upcoming` | `true` | Show games that haven't started |
 | `show_final` | `true` | Show final scores |
 | `show_records` | `true` | Show each team's record |
@@ -39,6 +41,23 @@ team: KC
 | `title` | `Around the league` | Card title |
 
 All of these can be set in the card's visual editor too.
+
+### Layouts
+
+- **`grid`** gives each game a tile, with a heading for each day. Tiles sit two or three to a row on wider cards.
+- **`list`** gives each game one line, away team on the left and home team on the right, with upcoming games together under one heading. It's about half as tall as the grid.
+- **`ticker`** puts every game in one row of small tiles that scrolls sideways: live games first, then upcoming, then finals. It's the shortest; it works best as a full-width card.
+
+```yaml
+type: custom:nfl-scoreboard-card
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_matches
+team: KC
+layout: ticker
+```
+
+### Making the card shorter
+
+In a sections dashboard you can drag the card to any height; the games then scroll inside it. In other dashboards, `max_height` does the same.
 
 ### Notes
 

@@ -56,7 +56,14 @@
 
   const update = HAPreview.mount(
     "nfl-game-card",
-    ["sensor.chiefs_pre", "sensor.chiefs_live", "sensor.chiefs_defense", "sensor.chiefs_post", "sensor.chiefs_bye", "sensor.raiders"].map((entity) => ({ entity })),
+    [
+      ...["sensor.chiefs_pre", "sensor.chiefs_live", "sensor.chiefs_defense", "sensor.chiefs_post", "sensor.chiefs_bye", "sensor.raiders"].map((entity) => ({ entity })),
+      // layout: compact
+      ...["sensor.chiefs_pre", "sensor.chiefs_live", "sensor.chiefs_post"].map((entity) => ({ entity, layout: "compact" })),
+      // A wide card puts the details beside the score.
+      { entity: "sensor.chiefs_live", preview_wide: true },
+      { entity: "sensor.chiefs_pre", preview_wide: true },
+    ],
   );
   const push = () => update({ states: { ...states }, entities: {} });
   push();

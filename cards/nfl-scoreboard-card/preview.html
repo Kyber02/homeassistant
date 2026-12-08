@@ -54,6 +54,9 @@
   const update = HAPreview.mount("nfl-scoreboard-card", [
     { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false },
     { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, show_upcoming: false },
+    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, layout: "list", max_height: 360, title: "List, max height 360" },
+    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, layout: "ticker", title: "Ticker", preview_wide: true },
+    { entity: "sensor.sports_live_matches_nfl", team: "KC", show_logos: false, layout: "list", title: "List", preview_wide: true },
   ]);
   update({ states, entities: {} });
 </script>

@@ -5,7 +5,7 @@
  * during the game, and the result afterwards.
  */
 
-const CARD_VERSION = "0.2.1";
+const CARD_VERSION = "0.3.0";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -168,6 +168,19 @@ const STYLES = `
   .foot > span:last-child { text-align: right; }
   .nowrap { white-space: nowrap; }
 
+  /* Wide cards put the details beside the score instead of under it. */
+  @container (min-width: 560px) {
+    .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; align-items: start; }
+    .body > .pb > :first-child { margin-top: 14px; }
+  }
+
+  /* Compact layout: two team lines and a one-line summary. */
+  .compact .rows { margin-top: 10px; gap: 6px; }
+  .compact .row .score { font-size: 1.7rem; }
+  .mini { margin-top: 10px; font-size: 0.85rem; color: var(--secondary-text-color);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini b { color: var(--ng-accent); font-variant-numeric: tabular-nums; }
+
   /* Narrow cards, e.g. half width on a phone. */
   @container (max-width: 250px) {
     .final .badge { display: none; }
@@ -228,6 +241,7 @@ class NflGameCard extends HTMLElement {
       show_win_probability: true,
       show_odds: true,
       celebrate: true,
+      layout: "full",
       ...config,
     };
     this._sig = null;
@@ -263,7 +277,7 @@ class NflGameCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 5;
+    return this._config?.layout === "compact" ? 3 : 5;
   }
 
   getGridOptions() {
@@ -281,6 +295,19 @@ class NflGameCard extends HTMLElement {
       schema: [
         { name: "entity", required: true, selector: { entity: { domain: "sensor", integration: "teamtracker" } } },
         {
+          name: "layout",
+          default: "full",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "full", label: "Full: everything, side by side when the card is wide" },
+                { value: "compact", label: "Compact: score lines and a one-line summary" },
+              ],
+            },
+          },
+        },
+        {
           type: "grid",
           name: "",
           schema: [
@@ -296,6 +323,7 @@ class NflGameCard extends HTMLElement {
       computeLabel: (s) =>
         ({
           entity: "Team Tracker sensor",
+          layout: "Layout",
           show_logos: "Team logos",
           show_field: "Field position",
           show_last_play: "Last play",
@@ -381,26 +409,36 @@ class NflGameCard extends HTMLElement {
     const tiles = [];
     if (this._config.show_odds && hasValue(a.odds)) tiles.push(["Spread", a.odds]);
     if (this._config.show_odds && hasValue(a.overunder)) tiles.push(["Over/under", a.overunder]);
-    return `
+    const head = `
       <div class="head">
         <span class="chip plain">${team.homeaway === "away" ? "Away" : "Home"}</span>
         ${hasValue(a.tv_network) ? `<span class="meta">${esc(a.tv_network)}</span>` : ""}
-      </div>
+      </div>`;
+    if (this._compact) {
+      const line = [when, place].filter(hasValue).map(esc).join(" · ");
+      return `${head}
+        <div class="rows">${this._scoreRow(team, opp, false, false)}${this._scoreRow(opp, team, false, false)}</div>
+        <div class="mini" title="${esc(place || "")}"><b data-countdown>${esc(big)}</b>${line ? ` · ${line}` : ""}</div>`;
+    }
+    return `${head}
+      <div class="body"><div class="pa">
       <div class="matchup">
         <div class="side" data-action="more-info">${this._badge(team)}<div class="name">${esc(team.name)}</div>${hasValue(team.record) ? `<div class="sub">${esc(team.record)}</div>` : ""}</div>
         <div class="vs">${team.homeaway === "away" ? "at" : "vs"}</div>
         <div class="side" data-action="more-info">${this._badge(opp)}<div class="name">${esc(opp.name)}</div>${hasValue(opp.record) ? `<div class="sub">${esc(opp.record)}</div>` : ""}</div>
       </div>
+      </div><div class="pb">
       <div class="countdown">
         <div class="big" data-countdown>${esc(big)}</div>
         ${when ? `<div class="when">${esc(when)}</div>` : ""}
         ${hasValue(place) ? `<div class="when" title="${esc(place)}">${esc(place)}</div>` : ""}
       </div>
-      ${tiles.length ? `<div class="tiles">${tiles.map(([l, v]) => `<div class="tile"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}`;
+      ${tiles.length ? `<div class="tiles">${tiles.map(([l, v]) => `<div class="tile"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}
+      </div></div>`;
   }
 
-  _scoreRow(t, other, hasBall) {
-    const lead = parseInt(t.score, 10) >= parseInt(other.score, 10);
+  _scoreRow(t, other, hasBall, showScore = true) {
+    const lead = !showScore || !(parseInt(t.score, 10) < parseInt(other.score, 10));
     return `
       <div class="row ${lead ? "" : "trail"}" data-action="more-info">
         ${this._badge(t, true)}
@@ -408,7 +446,7 @@ class NflGameCard extends HTMLElement {
           <div class="name"><span class="nm">${esc(t.name)}</span>${hasBall ? BALL : ""}</div>
           <div class="sub">${hasValue(t.record) ? `<span class="rec">${esc(t.record)}</span>` : ""}${this._timeouts(t.timeouts)}</div>
         </div>
-        <div class="score">${hasValue(t.score) ? esc(t.score) : "0"}</div>
+        ${showScore ? `<div class="score">${hasValue(t.score) ? esc(t.score) : "0"}</div>` : ""}
       </div>`;
   }
 
@@ -465,18 +503,24 @@ class NflGameCard extends HTMLElement {
              <div class="bar"><div style="width:${team.prob}%;background:${team.c1}"></div><div style="width:${100 - team.prob}%;background:${opp.c1}"></div></div>
            </div>`
         : "";
-    return `
+    const head = `
       <div class="head">
         <span class="chip live"><span class="dot"></span>Live</span>
         <span class="clock">${esc(clock)}</span>
-      </div>
+      </div>`;
+    const rows = `
       <div class="rows">
         ${this._scoreRow(team, opp, teamBall)}
         ${this._scoreRow(opp, team, oppBall)}
-      </div>
-      ${situation}
-      ${this._config.show_field ? this._field(a, team, opp) : ""}
-      ${prob}`;
+      </div>`;
+    if (this._compact) {
+      const bits = [];
+      if (sit?.down) bits.push(esc(a.down_distance_text));
+      if (this._config.show_win_probability && team.prob != null) bits.push(`${esc(team.abbr)} ${Math.round(team.prob)}% to win`);
+      return `${head}${rows}${bits.length ? `<div class="mini">${bits.join(" · ")}</div>` : ""}`;
+    }
+    const extra = `${situation}${this._config.show_field ? this._field(a, team, opp) : ""}${prob}`;
+    return `${head}<div class="body"><div class="pa">${rows}</div>${extra.trim() ? `<div class="pb">${extra}</div>` : ""}</div>`;
   }
 
   _post(a, team, opp) {
@@ -487,11 +531,18 @@ class NflGameCard extends HTMLElement {
     if (team.winner === true || team.winner === "true" || (Number.isFinite(ts) && ts > os)) [result, cls] = ["Win", "win"];
     else if (opp.winner === true || opp.winner === "true" || (Number.isFinite(ts) && ts < os)) [result, cls] = ["Loss", "loss"];
     else if (Number.isFinite(ts) && ts === os) result = "Tie";
-    return `
+    const head = `
       <div class="head">
         <span class="chip ${cls}">${result}</span>
         <span class="meta">Final${a.quarter > 4 ? "/OT" : ""}</span>
-      </div>
+      </div>`;
+    if (this._compact) {
+      const line = [this._when(a.date), a.venue].filter(hasValue).join(" · ");
+      return `${head}
+        <div class="rows">${this._scoreRow(team, opp, false)}${this._scoreRow(opp, team, false)}</div>
+        ${line ? `<div class="mini">${esc(line)}</div>` : ""}`;
+    }
+    return `${head}
       <div class="final" data-action="more-info">
         ${this._badge(team, true)}
         <span class="num ${cls === "loss" ? "lost" : ""}">${esc(team.score ?? "–")}</span>
@@ -518,6 +569,7 @@ class NflGameCard extends HTMLElement {
     const s = this._hass.states[this._config.entity];
     let body;
     let team = null;
+    this._compact = this._config.layout === "compact";
     if (!s) {
       body = `<div class="warning">Entity not found: ${esc(this._config.entity)}</div>`;
     } else {
@@ -552,7 +604,7 @@ class NflGameCard extends HTMLElement {
     const c2 = team && team.c2 !== "transparent" ? team.c2 : team?.c1 || "transparent";
     this.shadowRoot.innerHTML = `
       <style>${STYLES}</style>
-      <ha-card class="${celebrating ? "celebrate" : ""}"
+      <ha-card class="${celebrating ? "celebrate" : ""} ${this._compact ? "compact" : ""}"
                style="${delay}--team-c1:${team?.c1 || "transparent"};--team-c2:${c2};--opp-c1:${s ? this._team(s.attributes, "opponent").c1 : "transparent"}">
         ${body}
       </ha-card>`;

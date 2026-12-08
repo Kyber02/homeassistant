@@ -4,7 +4,7 @@
  * Sports Live (ESPN) integration (HACS: andrejkurlovic/ha-sports-live).
  */
 
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -56,14 +56,24 @@ function periodLabel(p) {
   return n === 5 ? "OT" : `${n - 4}OT`;
 }
 
+function maxHeight(v) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? `max-height:${n}px` : "";
+}
+
 const STYLES = `
+  /* Fill the space the dashboard gives the card, e.g. a resized card in a sections view. */
+  :host { display: block; height: 100%; }
   :host {
     --sb-tile: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
     --sb-line: color-mix(in srgb, var(--primary-text-color) 11%, transparent);
     --sb-live: var(--error-color, #db4437);
     --sb-accent: var(--primary-color, #03a9f4);
   }
-  ha-card { padding: 16px; container-type: inline-size; }
+  ha-card { padding: 16px; container-type: inline-size; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; }
+  /* The games scroll inside the card when it has a fixed height (a resized card, or max_height). */
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .scroll > h3:first-child { margin-top: 10px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 10px; flex-wrap: wrap; }
   .title { font-size: 1.15rem; font-weight: 700; color: var(--primary-text-color); }
   .sum { font-size: 0.82rem; color: var(--secondary-text-color); white-space: nowrap; }
@@ -88,6 +98,36 @@ const STYLES = `
   .st .now { font-weight: 700; color: var(--sb-live); font-variant-numeric: tabular-nums; }
   .st .fin { font-weight: 600; color: var(--primary-text-color); }
   .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--sb-live); margin-right: 4px; vertical-align: middle; animation: pulse 1.4s ease-in-out infinite; }
+  /* layout: list, one line per game. */
+  .games.list { gap: 0 18px; }
+  @container (min-width: 520px) { .games.list { grid-template-columns: 1fr; } }
+  @container (min-width: 700px) { .games.list { grid-template-columns: 1fr 1fr; } }
+  @container (min-width: 1100px) { .games.list { grid-template-columns: repeat(3, 1fr); } }
+  .ln { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 6px 4px; border-bottom: 1px solid var(--sb-line); cursor: pointer; }
+  .ln.mine { background: color-mix(in srgb, var(--sb-accent) 10%, transparent); border-radius: 8px; }
+  .ln .sd { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 7.5em; }
+  .ln .sd:not(.h) { justify-self: end; width: 100%; }
+  .ln .sd.h { flex-direction: row-reverse; }
+  .ln .ab { font-weight: 700; color: var(--primary-text-color); }
+  .ln .sd .sc { margin-left: auto; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; color: var(--primary-text-color); }
+  .ln .sd.h .sc { margin-left: 0; margin-right: auto; }
+  .ln .sd.lost .ab, .ln .sd.lost .sc { color: var(--secondary-text-color); font-weight: 500; }
+  .ln .at { font-size: 0.75rem; color: var(--secondary-text-color); }
+  .ln .st { flex-direction: row; justify-content: flex-end; align-items: baseline; gap: 6px; }
+  .ln .st > span + span { display: none; }
+  @container (max-width: 299px) {
+    .ln { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .ln .sd { max-width: none; }
+    .ln .chip, .ln .logo { display: none; }
+    .ln .st { grid-column: 1 / -1; justify-content: space-between; }
+    .ln .st > span + span { display: inline; }
+  }
+  /* layout: ticker, one row of small tiles that scrolls sideways. */
+  .games.ticker { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(172px, 1fr); grid-template-columns: none;
+    overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; margin-top: 10px; }
+  .games.ticker .game { grid-template-columns: minmax(0, 1fr); scroll-snap-align: start; }
+  .games.ticker .st { flex-direction: row; justify-content: space-between; align-items: baseline; text-align: left; border-top: 1px solid var(--sb-line); padding-top: 4px; }
+  .games.ticker .t .rec { display: none; }
   .empty { margin-top: 12px; color: var(--secondary-text-color); font-size: 0.9rem; }
   .warning { color: var(--error-color, #db4437); }
   /* Narrow cards: the status goes under the teams so the names keep their room. */
@@ -124,6 +164,7 @@ class NflScoreboardCard extends HTMLElement {
       show_upcoming: true,
       show_final: true,
       show_records: true,
+      layout: "grid",
       ...config,
       team: config.team ? String(config.team).toUpperCase() : "",
     };
@@ -142,7 +183,7 @@ class NflScoreboardCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 8;
+    return { list: 5, ticker: 3 }[this._config?.layout] || 8;
   }
 
   getGridOptions() {
@@ -164,6 +205,27 @@ class NflScoreboardCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
+            {
+              name: "layout",
+              default: "grid",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "grid", label: "Grid: a tile per game" },
+                    { value: "list", label: "List: a line per game" },
+                    { value: "ticker", label: "Ticker: one row that scrolls sideways" },
+                  ],
+                },
+              },
+            },
+            { name: "max_height", selector: { number: { min: 120, max: 2000, step: 10, mode: "box", unit_of_measurement: "px" } } },
+          ],
+        },
+        {
+          type: "grid",
+          name: "",
+          schema: [
             { name: "show_upcoming", default: true, selector: { boolean: {} } },
             { name: "show_final", default: true, selector: { boolean: {} } },
             { name: "show_logos", default: true, selector: { boolean: {} } },
@@ -175,6 +237,8 @@ class NflScoreboardCard extends HTMLElement {
         ({
           entity: "Sports Live matches sensor",
           team: "Your team's abbreviation (shown first), e.g. KC",
+          layout: "Layout",
+          max_height: "Maximum height (scrolls past it)",
           show_upcoming: "Upcoming games",
           show_final: "Final scores",
           show_logos: "Team logos",
@@ -239,6 +303,27 @@ class NflScoreboardCard extends HTMLElement {
     </div>`;
   }
 
+  // layout: list. Away team on the left, home team on the right, status at the end.
+  _line(m) {
+    const t = gameTime(m);
+    const team = this._config.team;
+    const mine = team && (m.home_abbrev === team || m.away_abbrev === team);
+    const side = (sd) => {
+      const abbr = m[`${sd}_abbrev`] || "";
+      const other = sd === "home" ? "away" : "home";
+      const sc = parseInt(m[`${sd}_score`], 10);
+      const osc = parseInt(m[`${other}_score`], 10);
+      const lost = m.state === "post" && Number.isFinite(sc) && Number.isFinite(osc) && sc < osc;
+      const c = hexColor(m[`${sd}_color`]);
+      const badge = this._config.show_logos && known(m[`${sd}_logo`])
+        ? `<img class="logo" src="${esc(m[`${sd}_logo`])}" alt="" data-abbr="${esc(abbr)}">`
+        : `<span class="chip" style="${c ? `--c:${c};--ct:${textOn(c)}` : ""}">${esc(abbr)}</span>`;
+      const score = m.state === "pre" ? "" : `<span class="sc">${known(m[`${sd}_score`]) ? esc(m[`${sd}_score`]) : "0"}</span>`;
+      return `<div class="sd ${sd === "home" ? "h" : ""} ${lost ? "lost" : ""}" title="${esc(m[`${sd}_team`] || abbr)}">${badge}<span class="ab">${esc(abbr)}</span>${score}</div>`;
+    };
+    return `<div class="ln ${mine ? "mine" : ""}" data-more>${side("away")}<span class="at">@</span>${side("home")}<div class="st">${this._status(m, t)}</div></div>`;
+  }
+
   _render() {
     if (!this._config || !this._hass) return;
     const s = this._hass.states[this._config.entity];
@@ -267,9 +352,16 @@ class NflScoreboardCard extends HTMLElement {
       if (pre.length) parts.push(`${pre.length} to play`);
       summary = parts.join(" · ");
 
-      const section = (title, list) => (list.length ? `<h3>${esc(title)}</h3><div class="games">${list.map((m) => this._game(m)).join("")}</div>` : "");
-      body += section("Live", live);
-      if (this._config.show_upcoming && pre.length) {
+      const layout = this._config.layout;
+      const draw = (m) => (layout === "list" ? this._line(m) : this._game(m));
+      const section = (title, list) =>
+        list.length ? `<h3>${esc(title)}</h3><div class="games ${layout === "list" ? "list" : ""}">${list.map(draw).join("")}</div>` : "";
+      if (layout === "ticker") {
+        const strip = [...live, ...(this._config.show_upcoming ? pre : []), ...(this._config.show_final ? post : [])];
+        if (strip.length) body = `<div class="games ticker">${strip.map((m) => this._game(m)).join("")}</div>`;
+      } else body += section("Live", live);
+      if (layout === "list" && this._config.show_upcoming) body += section("Upcoming", pre);
+      else if (layout !== "ticker" && this._config.show_upcoming && pre.length) {
         // One heading per day.
         const days = new Map();
         for (const m of pre) {
@@ -280,7 +372,7 @@ class NflScoreboardCard extends HTMLElement {
         }
         for (const [day, list] of days) body += section(day, list);
       }
-      if (this._config.show_final) body += section("Final", post);
+      if (layout !== "ticker" && this._config.show_final) body += section("Final", post);
       if (!week.length) body = `<div class="empty">No NFL games this week.</div>`;
       else if (!body) body = `<div class="empty">No games to show.</div>`;
     }
@@ -288,7 +380,7 @@ class NflScoreboardCard extends HTMLElement {
       <style>${STYLES}</style>
       <ha-card>
         <div class="head"><div class="title">${esc(this._config.title || "Around the league")}</div><div class="sum">${summary}</div></div>
-        ${body}
+        <div class="scroll" style="${maxHeight(this._config.max_height)}">${body}</div>
       </ha-card>`;
   }
 

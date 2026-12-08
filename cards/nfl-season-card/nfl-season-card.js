@@ -5,7 +5,7 @@
  * a team schedule sensor, plus the standings sensor if you have it.
  */
 
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -86,6 +86,18 @@ const STYLES = `
   .warning { color: var(--error-color, #db4437); }
   @keyframes pulse { 50% { opacity: 0.3; } }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  /* Wide cards: summary, recent form and schedule side by side. */
+  @container (min-width: 600px) {
+    .wrap:not(.compact) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr); gap: 0 24px; align-items: start; }
+    .wrap:not(.compact) > .b > :first-child, .wrap:not(.compact) > .c > :first-child { margin-top: 0; }
+  }
+  /* layout: compact. */
+  .compact .rec { font-size: 1.9rem; }
+  .compact .form { margin-top: 10px; }
+  .compact .bar span { display: none; }
+  .compact .live { margin-top: 10px; padding: 6px 10px; }
+  .mini { margin-top: 10px; font-size: 0.85rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini b { color: var(--primary-text-color); font-weight: 600; }
   @container (max-width: 280px) { .rec { font-size: 2.1rem; } .bar span { display: none; } }
   @container (max-width: 340px) {
     .g { grid-template-columns: minmax(0, 1fr); gap: 1px; }
@@ -112,6 +124,7 @@ class NflSeasonCard extends HTMLElement {
       team: config.team ? norm(String(config.team).toUpperCase()) : "",
       recent: n(config.recent, 5),
       upcoming: n(config.upcoming, 3),
+      layout: config.layout === "compact" ? "compact" : "full",
     };
     this._sig = null;
     if (this._hass) this._render();
@@ -128,7 +141,7 @@ class NflSeasonCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 6;
+    return this._config?.layout === "compact" ? 3 : 6;
   }
 
   getGridOptions() {
@@ -148,6 +161,19 @@ class NflSeasonCard extends HTMLElement {
         { name: "standings_entity", selector: { entity: { domain: "sensor", integration: "sports_live" } } },
         { name: "team", selector: { text: {} } },
         {
+          name: "layout",
+          default: "full",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "full", label: "Full: side by side when the card is wide" },
+                { value: "compact", label: "Compact: record, recent form and the next game" },
+              ],
+            },
+          },
+        },
+        {
           type: "grid",
           name: "",
           schema: [
@@ -161,6 +187,7 @@ class NflSeasonCard extends HTMLElement {
           entity: "Sports Live team schedule sensor",
           standings_entity: "Sports Live standings sensor (optional; found automatically)",
           team: "Team abbreviation (optional; found automatically), e.g. KC",
+          layout: "Layout",
           recent: "Recent results to show",
           upcoming: "Upcoming games to show",
         })[s.name],
@@ -310,7 +337,24 @@ class NflSeasonCard extends HTMLElement {
            <span class="c">${esc(known(live.clock) && parseInt(live.period, 10) ? `Q${Math.min(parseInt(live.period, 10), 4)}${parseInt(live.period, 10) > 4 ? " OT" : ""} · ${live.clock}` : live.status || "Live")}</span></div>`
       : "";
 
-    const next = this._config.upcoming ? ahead.slice(0, this._config.upcoming) : [];
+    const compact = this._config.layout === "compact";
+    const next = this._config.upcoming ? ahead.slice(0, compact ? 1 : this._config.upcoming) : [];
+    const oppName = (m) => String(m[`${other(m)}_team`] || m[`${other(m)}_abbrev`]).split(" ").pop();
+    if (compact) {
+      const m = next[0];
+      const when = m && gameTime(m);
+      const mini = m && !live
+        ? `<div class="mini">Next <b>${side(m) === "home" ? "vs" : "at"} ${esc(oppName(m))}</b> · ${esc(Number.isFinite(when) ? this._when(when, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "TBD")}</div>`
+        : "";
+      this._paint(
+        `<div class="wrap compact"><div class="top">
+           <div><div class="team">${esc(teamName)}</div><div class="rec">${esc(record)}</div>${placeBits.length ? `<div class="place">${placeBits.join(" · ")}</div>` : ""}</div>
+           ${seed}
+         </div>${liveRow}${form}${mini}${!matches.length ? `<div class="note">No games on the schedule yet.</div>` : ""}</div>`,
+        c1,
+      );
+      return;
+    }
     const list = next.length
       ? `<div class="list"><h3>Coming up</h3>${next
           .map((m) => {
@@ -319,7 +363,7 @@ class NflSeasonCard extends HTMLElement {
               ? this._when(when, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
               : "TBD";
             const tv = known(m.broadcast) ? ` · ${esc(m.broadcast)}` : "";
-            return `<div class="g"><span class="opp"><span class="ha">${side(m) === "home" ? "vs" : "at"}</span>${esc(String(m[`${other(m)}_team`] || m[`${other(m)}_abbrev`]).split(" ").pop())}</span><span class="when">${esc(date)}${tv}</span></div>`;
+            return `<div class="g"><span class="opp"><span class="ha">${side(m) === "home" ? "vs" : "at"}</span>${esc(oppName(m))}</span><span class="when">${esc(date)}${tv}</span></div>`;
           })
           .join("")}</div>`
       : !live && done.length
@@ -329,11 +373,11 @@ class NflSeasonCard extends HTMLElement {
     const empty = !matches.length ? `<div class="note">No games on the schedule yet. Sports Live updates it every few minutes.</div>` : "";
 
     this._paint(
-      `<div class="top">
+      `<div class="wrap"><div class="a"><div class="top">
          <div><div class="team">${esc(teamName)}</div><div class="rec">${esc(record)}</div>${placeBits.length ? `<div class="place">${placeBits.join(" · ")}</div>` : ""}</div>
          ${seed}
-       </div>
-       ${liveRow}${form}${list}${empty}`,
+       </div>${empty}</div>
+       ${liveRow || form ? `<div class="b">${liveRow}${form}</div>` : ""}${list ? `<div class="c">${list}</div>` : ""}</div>`,
       c1,
     );
   }
