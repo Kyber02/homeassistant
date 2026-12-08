@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NFL Game Card preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../dev/preview.css">
+<script src="../../dev/mdi-icons.js"></script>
+<script src="../../dev/ha-preview.js"></script>
+<script type="module" src="nfl-game-card.js"></script>
+</head>
+<body>
+<div id="log">Mock Team Tracker sensors. "Score a touchdown" adds 7 to the live game.
+  <button id="td" type="button">Score a touchdown</button></div>
+
+<script type="module">
+  // Team Tracker sensors as the integration reports them. All values are sample data.
+  const KC = { abbr: "KC", id: "12", name: "Chiefs", long: "Kansas City Chiefs", colors: ["#e31837", "#ffb612"] };
+  const DEN = { abbr: "DEN", id: "7", name: "Broncos", long: "Denver Broncos", colors: ["#FB4F14", "#002244"] };
+  const LAC = { abbr: "LAC", id: "24", name: "Chargers", long: "Los Angeles Chargers", colors: ["#0080C6", "#FFC20E"] };
+  const LV = { abbr: "LV", id: "13", name: "Raiders", long: "Las Vegas Raiders", colors: ["#000000", "#A5ACAF"] };
+
+  const teams = (t, o, extra = {}) => ({
+    league: "NFL", sport: "football",
+    team_abbr: t.abbr, team_id: t.id, team_name: t.name, team_long_name: t.long, team_colors: t.colors,
+    opponent_abbr: o.abbr, opponent_id: o.id, opponent_name: o.name, opponent_long_name: o.long, opponent_colors: o.colors,
+    ...extra,
+  });
+  const inHours = (h) => new Date(Date.now() + h * 3600000).toISOString();
+
+  const states = {
+    "sensor.chiefs_pre": { state: "PRE", attributes: teams(KC, DEN, {
+      date: inHours(2.25), kickoff_in: "in 2 hours", venue: "GEHA Field at Arrowhead Stadium", location: "Kansas City, MO",
+      tv_network: "CBS", odds: "KC -3.5", overunder: "44.5", team_homeaway: "home", opponent_homeaway: "away",
+      team_record: "9-4", opponent_record: "8-5", team_timeouts: 3, opponent_timeouts: 3 }) },
+    "sensor.chiefs_live": { state: "IN", attributes: teams(KC, DEN, {
+      date: inHours(-1.6), quarter: 3, clock: "8:42", possession: "12", down_distance_text: "2nd & 6 at DEN 34",
+      last_play: "Pass short right complete for 12 yards to the DEN 34.", team_score: "24", opponent_score: "17",
+      team_win_probability: 0.78, opponent_win_probability: 0.22, team_record: "9-4", opponent_record: "8-5",
+      team_timeouts: 2, opponent_timeouts: 3, team_homeaway: "home", opponent_homeaway: "away" }) },
+    "sensor.chiefs_defense": { state: "IN", attributes: teams(KC, LAC, {
+      date: inHours(-2.8), quarter: 4, clock: "1:52", possession: "24", down_distance_text: "1st & Goal at KC 4",
+      last_play: "Run up the middle for 9 yards to the KC 4.", team_score: "20", opponent_score: "17",
+      team_win_probability: 0.61, opponent_win_probability: 0.39, team_record: "10-4", opponent_record: "7-7",
+      team_timeouts: 1, opponent_timeouts: 2, team_homeaway: "away", opponent_homeaway: "home" }) },
+    "sensor.chiefs_post": { state: "POST", attributes: teams(KC, DEN, {
+      date: inHours(-27), quarter: 4, venue: "GEHA Field at Arrowhead Stadium", team_score: "27", opponent_score: "20",
+      team_winner: true, opponent_winner: false, team_record: "10-4", opponent_record: "8-6",
+      team_homeaway: "home", opponent_homeaway: "away" }) },
+    "sensor.chiefs_bye": { state: "BYE", attributes: { team_abbr: KC.abbr, team_name: KC.name, team_colors: KC.colors } },
+    "sensor.raiders": { state: "PRE", attributes: teams(LV, KC, {
+      date: inHours(24 * 4 + 3), venue: "Allegiant Stadium", tv_network: "Prime Video", odds: "KC -7.5", overunder: "41.5",
+      team_homeaway: "home", opponent_homeaway: "away", team_record: "3-10", opponent_record: "9-4" }) },
+  };
+  for (const [id, s] of Object.entries(states)) Object.assign(s, { entity_id: id, last_updated: new Date().toISOString() });
+
+  const update = HAPreview.mount(
+    "nfl-game-card",
+    ["sensor.chiefs_pre", "sensor.chiefs_live", "sensor.chiefs_defense", "sensor.chiefs_post", "sensor.chiefs_bye", "sensor.raiders"].map((entity) => ({ entity })),
+  );
+  const push = () => update({ states: { ...states }, entities: {} });
+  push();
+
+  document.getElementById("td").addEventListener("click", () => {
+    const s = states["sensor.chiefs_live"];
+    states["sensor.chiefs_live"] = {
+      ...s,
+      last_updated: new Date().toISOString(),
+      attributes: { ...s.attributes, team_score: String(+s.attributes.team_score + 7), possession: DEN.id,
+        down_distance_text: "1st & 10 at DEN 25", last_play: "Touchdown! Pass to the end zone. Extra point is good." },
+    };
+    push();
+  });
+</script>
+</body>
+</html>
