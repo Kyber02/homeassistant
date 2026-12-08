@@ -287,7 +287,7 @@ class NflGameCard extends HTMLElement {
   static getStubConfig(hass) {
     const reg = Object.values(hass?.entities || {});
     const tt = reg.find((e) => e.platform === "teamtracker");
-    return { entity: tt?.entity_id || "sensor.chiefs" };
+    return { entity: tt?.entity_id || "sensor.chiefs", layout: "full" };
   }
 
   static getConfigForm() {
@@ -637,4 +637,7 @@ if (!customElements.get("nfl-game-card")) {
     preview: true,
   });
   console.info(`%c NFL-GAME-CARD %c v${CARD_VERSION} `, "color:#fff;background:#c8102e;font-weight:700", "color:#c8102e");
+} else {
+  // Another copy (e.g. the bundle and a single-card file both added as resources) got here first.
+  console.warn(`nfl-game-card v${CARD_VERSION} was not loaded: another copy of nfl-game-card is already registered. Add the cards as one resource only.`);
 }

@@ -111,7 +111,7 @@ const STYLES = `
   tr.gap td { border-top: 0; padding: 0; text-align: center; color: var(--secondary-text-color); line-height: 1; }
 
   /* layout: compact. Short rows (rank, team, record, streak), several groups side by side. */
-  ha-card.compact .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px 18px; }
+  ha-card.compact .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(170px, 22%)), 1fr)); gap: 12px 18px; }
   ha-card.compact .grid.one { grid-template-columns: 1fr; }
   .cl.long { columns: 170px 4; column-gap: 18px; }
   .cr { display: grid; grid-template-columns: 1.5em auto minmax(0, 1fr) auto 2.4em; align-items: center; gap: 6px;
@@ -194,7 +194,7 @@ class NflStandingsCard extends HTMLElement {
   static getStubConfig(hass) {
     const reg = Object.values(hass?.entities || {});
     const s = reg.find((e) => e.platform === "sports_live" && /standings/.test(e.entity_id));
-    return { entity: s?.entity_id || "sensor.sports_live_standings_nfl", team: "KC" };
+    return { entity: s?.entity_id || "sensor.sports_live_standings_nfl", team: "KC", layout: "table" };
   }
 
   static getConfigForm() {
@@ -309,11 +309,12 @@ class NflStandingsCard extends HTMLElement {
   _limit(list) {
     const max = parseInt(this._config.max_rows, 10);
     const keep = list.map((t, i) => !(max > 0) || i < max || (this._config.team && t.abbr === this._config.team));
-    return { keep, gapBefore: (i) => keep[i] && i > 0 && !keep[i - 1] };
+    // A "⋯" row before a shown row that follows hidden ones, and at the end if the last rows are hidden.
+    return { keep, gapBefore: (i) => keep[i] && i > 0 && !keep[i - 1], gapAfter: !keep[keep.length - 1] };
   }
 
   _compact(title, list, { seeds = false, conf = false } = {}) {
-    const { keep, gapBefore } = this._limit(list);
+    const { keep, gapBefore, gapAfter } = this._limit(list);
     const rows = list
       .map((t, i) => {
         if (!keep[i]) return "";
@@ -327,14 +328,14 @@ class NflStandingsCard extends HTMLElement {
           <span>${t.w}-${t.l}${t.t > 0 ? `-${t.t}` : ""}</span>${sk}
         </div>`;
       })
-      .join("");
+      .join("") + (gapAfter ? `<div class="cr gap">⋯</div>` : "");
     return `<section class="group"><h3>${esc(title)}</h3><div class="cl ${keep.filter(Boolean).length > 8 ? "long" : ""}">${rows}</div></section>`;
   }
 
   _table(title, list, opts = {}) {
     if (this._config.layout === "compact") return this._compact(title, list, opts);
     const { seeds = false, conf = false } = opts;
-    const { keep, gapBefore } = this._limit(list);
+    const { keep, gapBefore, gapAfter } = this._limit(list);
     const ties = list.some((t) => t.t > 0);
     const cols = 5 + (conf ? 1 : 0) + (ties ? 1 : 0);
     const rows = list
@@ -363,7 +364,7 @@ class NflStandingsCard extends HTMLElement {
       <h3>${esc(title)}</h3>
       <table>
         <thead><tr><th></th><th class="team">Team</th>${conf ? '<th class="hide-n">CONF</th>' : ""}<th>W</th><th>L</th>${ties ? "<th>T</th>" : ""}<th class="hide-n">PCT</th><th class="hide-n">STRK</th></tr></thead>
-        <tbody>${rows}</tbody>
+        <tbody>${rows}${gapAfter ? `<tr class="gap"><td colspan="${cols}">⋯</td></tr>` : ""}</tbody>
       </table>
     </section>`;
   }
@@ -467,4 +468,7 @@ if (!customElements.get("nfl-standings-card")) {
     preview: true,
   });
   console.info(`%c NFL-STANDINGS-CARD %c v${CARD_VERSION} `, "color:#fff;background:#013369;font-weight:700", "color:#013369");
+} else {
+  // Another copy (e.g. the bundle and a single-card file both added as resources) got here first.
+  console.warn(`nfl-standings-card v${CARD_VERSION} was not loaded: another copy of nfl-standings-card is already registered. Add the cards as one resource only.`);
 }

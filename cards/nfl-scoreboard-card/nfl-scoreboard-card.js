@@ -193,7 +193,7 @@ class NflScoreboardCard extends HTMLElement {
   static getStubConfig(hass) {
     const reg = Object.values(hass?.entities || {});
     const s = reg.find((e) => e.platform === "sports_live" && /matches/.test(e.entity_id));
-    return { entity: s?.entity_id || "sensor.sports_live_matches_nfl", team: "KC" };
+    return { entity: s?.entity_id || "sensor.sports_live_matches_nfl", team: "KC", layout: "grid" };
   }
 
   static getConfigForm() {
@@ -401,4 +401,7 @@ if (!customElements.get("nfl-scoreboard-card")) {
     preview: true,
   });
   console.info(`%c NFL-SCOREBOARD-CARD %c v${CARD_VERSION} `, "color:#fff;background:#013369;font-weight:700", "color:#013369");
+} else {
+  // Another copy (e.g. the bundle and a single-card file both added as resources) got here first.
+  console.warn(`nfl-scoreboard-card v${CARD_VERSION} was not loaded: another copy of nfl-scoreboard-card is already registered. Add the cards as one resource only.`);
 }
