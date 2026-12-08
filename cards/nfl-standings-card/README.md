@@ -2,12 +2,15 @@
 
 ![NFL standings card in light and dark themes](preview.png)
 
-The whole NFL's standings, using the **Sports Live (ESPN)** integration. A switch at the top of the card changes between:
+NFL standings using the **Sports Live (ESPN)** integration, for as much or as little of the league as you want:
 
-- **Divisions:** all eight divisions, with each team's wins, losses, win percentage and streak
-- **Conferences:** the AFC and NFC by playoff seed, with a dashed line under the last playoff spot (seed 7)
+- **Division:** one division, such as the AFC West, or all eight
+- **Conference:** the AFC, the NFC or both, ordered by playoff seed, with a dashed line under the last playoff spot (seed 7)
+- **League:** all 32 teams in one table, best record first
 
-Your team's row is highlighted. The card fits its width: wide cards show the divisions side by side, and narrow ones use team nicknames.
+Each table shows wins, losses, win percentage and streak, plus ties when any team has one. Your team's row is highlighted.
+
+Buttons at the top of the card switch between **Division**, **Conference** and **League**, and a dropdown picks which division or conference to show. Choose what the card opens on in its settings, or turn the buttons off to keep it fixed. The card fits its width: wide cards put tables side by side, and narrow ones use team nicknames or abbreviations.
 
 Tapping a team opens the standings sensor's details.
 
@@ -36,15 +39,26 @@ team: KC
 |---|---|---|
 | `entity` | required | The Sports Live NFL standings sensor |
 | `team` | none | Your team's abbreviation, e.g. `KC`, to highlight it |
-| `view` | `division` | What the card shows first: `division` or `conference` |
-| `conference` | `both` | Show `both` conferences, or only `AFC` or `NFC` |
-| `show_toggle` | `true` | Show the Divisions / Conferences switch |
+| `view` | `division` | What the card shows first: `division`, `conference` or `league` |
+| `division` | `all` | For the division view: one division, e.g. `AFC West`, or `all` |
+| `conference` | `both` | For the conference view: `AFC`, `NFC` or `both` |
+| `show_controls` | `true` | Show the buttons and dropdown, so you can switch views on the card. Switching on the card doesn't change your saved settings |
 | `show_logos` | `true` | Show team logos. Turn off to show each team's abbreviation |
 | `title` | `NFL standings` | Card title |
 
 All of these can be set in the card's visual editor too.
 
-For example, just your conference's playoff picture:
+For example, just the AFC West:
+
+```yaml
+type: custom:nfl-standings-card
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
+team: KC
+division: AFC West
+show_controls: false
+```
+
+Your conference's playoff picture:
 
 ```yaml
 type: custom:nfl-standings-card
@@ -52,12 +66,20 @@ entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs
 team: KC
 view: conference
 conference: AFC
-show_toggle: false
+```
+
+The whole league in one table:
+
+```yaml
+type: custom:nfl-standings-card
+entity: sensor.american_football_nfl_national_football_league_kansas_city_chiefs_standings
+view: league
 ```
 
 ### Notes
 
 - ESPN lists the standings by conference, so the card knows which division each team is in. Within a division, teams are in the order of their playoff seed, which includes the NFL's tiebreakers.
+- In the league view, teams with the same record are ordered by their conference seed.
 - The playoff seeds come from ESPN. Before the season, or if ESPN leaves them out, the card orders teams by win percentage instead.
 
 ## Preview without Home Assistant

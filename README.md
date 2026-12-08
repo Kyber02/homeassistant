@@ -8,7 +8,7 @@ A collection of custom dashboard cards for Home Assistant. Install it once throu
 |---|---|
 | [Litter-Robot Card](cards/litter-robot-card/) | Status, waste drawer and litter levels, each cat's photo, weight and visits, and controls for a Whisker Litter-Robot |
 | [NFL Game Card](cards/nfl-game-card/) | Your NFL team's next game: a countdown before kickoff, the live score, field position and win probability during it, and the result after. Uses Team Tracker |
-| [NFL Standings Card](cards/nfl-standings-card/) | The whole NFL's standings by division or by conference, with playoff seeds and your team highlighted. Uses Sports Live (ESPN) |
+| [NFL Standings Card](cards/nfl-standings-card/) | NFL standings for one division, a conference or the whole league, with playoff seeds and your team highlighted. Uses Sports Live (ESPN) |
 | [NFL Scoreboard Card](cards/nfl-scoreboard-card/) | Every NFL game this week: live scores, upcoming kickoffs and final scores. Uses Sports Live (ESPN) |
 | [NFL Season Card](cards/nfl-season-card/) | Your team's record, division place, playoff seed, last five results and next games. Uses Sports Live (ESPN) |
 

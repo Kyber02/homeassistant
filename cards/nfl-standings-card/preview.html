@@ -11,7 +11,7 @@
 <style>.theme { grid-template-columns: 2fr 1fr; }</style>
 </head>
 <body>
-<div id="log">A mock Sports Live standings sensor. All records are sample data.</div>
+<div id="log">A mock Sports Live standings sensor. All records are sample data. Cards: all divisions, one division, one conference, the whole league.</div>
 <script type="module">
   // [abbr, name, wins, losses, streak] per conference, in sample seed order.
   const AFC = [
@@ -28,11 +28,11 @@
     ["LAR", "Los Angeles Rams", 8, 5, "W2"], ["SEA", "Seattle Seahawks", 7, 6, "L2"], ["TB", "Tampa Bay Buccaneers", 7, 6, "W1"],
     ["WSH", "Washington Commanders", 7, 6, "L1"], ["DAL", "Dallas Cowboys", 6, 7, "W1"], ["ARI", "Arizona Cardinals", 6, 7, "L3"],
     ["NO", "New Orleans Saints", 5, 8, "L1"], ["CHI", "Chicago Bears", 4, 9, "L4"], ["CAR", "Carolina Panthers", 3, 10, "W1"],
-    ["NYG", "New York Giants", 2, 11, "L6"],
+    ["NYG", "New York Giants", 2, 10, "L6", 1],
   ];
-  const rows = (list) => list.map(([abbr, name, w, l, streak], i) => ({
+  const rows = (list) => list.map(([abbr, name, w, l, streak, t = 0], i) => ({
     rank: i + 1, team_id: String(i), team_name: name, team_abbrev: abbr, team_logo: "",
-    wins: String(w), losses: String(l), draws: "0", win_pct: (w / (w + l)).toFixed(3).replace(/^0/, ""),
+    wins: String(w), losses: String(l), draws: String(t), win_pct: ((w + t / 2) / (w + l + t)).toFixed(3).replace(/^0/, ""),
     streak, playoff_seed: String(i + 1), games_behind: "-", points: "N/A",
   }));
   const states = {
@@ -46,7 +46,9 @@
   };
   const update = HAPreview.mount("nfl-standings-card", [
     { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, division: "AFC West" },
     { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "conference", conference: "AFC" },
+    { entity: "sensor.sports_live_standings_nfl", team: "KC", show_logos: false, view: "league", show_controls: false },
   ]);
   update({ states, entities: {} });
 </script>
