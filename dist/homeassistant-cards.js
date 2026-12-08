@@ -11,7 +11,7 @@
  * (waste drawer, litter level, pet weight, status, switches, buttons) automatically.
  */
 
-const CARD_VERSION = "0.5.0";
+const CARD_VERSION = "0.5.1";
 
 // Litter-Robot status codes, as reported by the `status_code` sensor.
 // tone: ok | busy | warn | error | off ; cycling: animate the globe
@@ -292,10 +292,10 @@ class LitterRobotCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "show_illustration", selector: { boolean: {} } },
-            { name: "show_stats", selector: { boolean: {} } },
-            { name: "show_controls", selector: { boolean: {} } },
-            { name: "show_cats", selector: { boolean: {} } },
+            { name: "show_illustration", default: true, selector: { boolean: {} } },
+            { name: "show_stats", default: true, selector: { boolean: {} } },
+            { name: "show_controls", default: true, selector: { boolean: {} } },
+            { name: "show_cats", default: true, selector: { boolean: {} } },
           ],
         },
         {
@@ -982,7 +982,7 @@ if (!customElements.get("litter-robot-card")) {
  * during the game, and the result afterwards.
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -1261,12 +1261,12 @@ class NflGameCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "show_logos", selector: { boolean: {} } },
-            { name: "show_field", selector: { boolean: {} } },
-            { name: "show_last_play", selector: { boolean: {} } },
-            { name: "show_win_probability", selector: { boolean: {} } },
-            { name: "show_odds", selector: { boolean: {} } },
-            { name: "celebrate", selector: { boolean: {} } },
+            { name: "show_logos", default: true, selector: { boolean: {} } },
+            { name: "show_field", default: true, selector: { boolean: {} } },
+            { name: "show_last_play", default: true, selector: { boolean: {} } },
+            { name: "show_win_probability", default: true, selector: { boolean: {} } },
+            { name: "show_odds", default: true, selector: { boolean: {} } },
+            { name: "celebrate", default: true, selector: { boolean: {} } },
           ],
         },
       ],
@@ -1733,10 +1733,10 @@ class NflScoreboardCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "show_upcoming", selector: { boolean: {} } },
-            { name: "show_final", selector: { boolean: {} } },
-            { name: "show_logos", selector: { boolean: {} } },
-            { name: "show_records", selector: { boolean: {} } },
+            { name: "show_upcoming", default: true, selector: { boolean: {} } },
+            { name: "show_final", default: true, selector: { boolean: {} } },
+            { name: "show_logos", default: true, selector: { boolean: {} } },
+            { name: "show_records", default: true, selector: { boolean: {} } },
           ],
         },
       ],
@@ -2036,8 +2036,8 @@ class NflSeasonCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "recent", selector: { number: { min: 0, max: 10, mode: "box" } } },
-            { name: "upcoming", selector: { number: { min: 0, max: 10, mode: "box" } } },
+            { name: "recent", default: 5, selector: { number: { min: 0, max: 10, mode: "box" } } },
+            { name: "upcoming", default: 3, selector: { number: { min: 0, max: 10, mode: "box" } } },
           ],
         },
       ],
@@ -2422,6 +2422,7 @@ class NflStandingsCard extends HTMLElement {
         { name: "team", selector: { text: {} } },
         {
           name: "view",
+          default: "division",
           selector: {
             select: {
               mode: "dropdown",
@@ -2435,13 +2436,15 @@ class NflStandingsCard extends HTMLElement {
         },
         {
           name: "division",
+          default: "all",
           selector: { select: { mode: "dropdown", options: [{ value: "all", label: "All divisions" }, ...DIVISION_NAMES.map((d) => ({ value: d, label: d }))] } },
         },
         {
           name: "conference",
+          default: "both",
           selector: { select: { mode: "dropdown", options: [{ value: "both", label: "Both" }, { value: "AFC", label: "AFC" }, { value: "NFC", label: "NFC" }] } },
         },
-        { type: "grid", name: "", schema: [{ name: "show_logos", selector: { boolean: {} } }, { name: "show_controls", selector: { boolean: {} } }] },
+        { type: "grid", name: "", schema: [{ name: "show_logos", default: true, selector: { boolean: {} } }, { name: "show_controls", default: true, selector: { boolean: {} } }] },
       ],
       computeLabel: (s) =>
         ({

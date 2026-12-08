@@ -175,6 +175,7 @@ class NflStandingsCard extends HTMLElement {
         { name: "team", selector: { text: {} } },
         {
           name: "view",
+          default: "division",
           selector: {
             select: {
               mode: "dropdown",
@@ -188,13 +189,15 @@ class NflStandingsCard extends HTMLElement {
         },
         {
           name: "division",
+          default: "all",
           selector: { select: { mode: "dropdown", options: [{ value: "all", label: "All divisions" }, ...DIVISION_NAMES.map((d) => ({ value: d, label: d }))] } },
         },
         {
           name: "conference",
+          default: "both",
           selector: { select: { mode: "dropdown", options: [{ value: "both", label: "Both" }, { value: "AFC", label: "AFC" }, { value: "NFC", label: "NFC" }] } },
         },
-        { type: "grid", name: "", schema: [{ name: "show_logos", selector: { boolean: {} } }, { name: "show_controls", selector: { boolean: {} } }] },
+        { type: "grid", name: "", schema: [{ name: "show_logos", default: true, selector: { boolean: {} } }, { name: "show_controls", default: true, selector: { boolean: {} } }] },
       ],
       computeLabel: (s) =>
         ({

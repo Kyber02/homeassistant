@@ -151,8 +151,8 @@ class NflSeasonCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "recent", selector: { number: { min: 0, max: 10, mode: "box" } } },
-            { name: "upcoming", selector: { number: { min: 0, max: 10, mode: "box" } } },
+            { name: "recent", default: 5, selector: { number: { min: 0, max: 10, mode: "box" } } },
+            { name: "upcoming", default: 3, selector: { number: { min: 0, max: 10, mode: "box" } } },
           ],
         },
       ],
